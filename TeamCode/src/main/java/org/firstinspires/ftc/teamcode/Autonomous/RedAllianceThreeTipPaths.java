@@ -12,12 +12,13 @@ import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 
 @Autonomous(name = "Red 3 Tip - Path Test", group = "Pedro Pathing")
 public class RedAllianceThreeTipPaths extends OpMode {
+    private static final double APPROACH_POWER = 0.40;
     private static final double TRANSIT_POWER = 0.80;
     private static final double PICKUP_POWER = 0.40;
     private static final double END_TIMEOUT_MS = 500;
 
     private final Pose start = pose(61, 8.625, 90);
-    private final Pose redScore = pose(59, 36, 90);
+    private final Pose redScore = pose(61, 14.625, 90);
     // private final Pose gardenEntry = pose(28, 10.5, 270);
     // private final Pose gardenExit = pose(14, 10.5, 270);
     // private final Pose westFlower = pose(18, 48.6, 180);
@@ -34,7 +35,7 @@ public class RedAllianceThreeTipPaths extends OpMode {
 
         // Enable the poses and legs in route order for drive-only testing.
         legs = new Leg[] {
-                new Leg("Preload scoring pose", line(start, redScore), TRANSIT_POWER),
+                new Leg("Preload scoring pose", line(start, redScore), APPROACH_POWER),
                 // new Leg("Red garden entry",
                 //         curve(redScore, new Pose(41, 25), gardenEntry), TRANSIT_POWER),
                 // new Leg("Collect garden four", line(gardenEntry, gardenExit), PICKUP_POWER),

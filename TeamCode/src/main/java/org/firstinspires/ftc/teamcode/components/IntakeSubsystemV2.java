@@ -13,8 +13,8 @@ public class IntakeSubsystemV2 {
 
 
     private static final double TARGET_RPM = 435.0 * 0.99;
-    private static final double INTAKE_2_FEED_POWER = -0.99;
-    private static final double INTAKE_2_COLLECT_POWER = -0.40;
+    private static final double INTAKE_2_FEED_POWER = -1.0;
+    private static final double INTAKE_2_COLLECT_POWER = -0.30;
 
     private final double ticksPerRev;
     private final double ticksPerRev2;

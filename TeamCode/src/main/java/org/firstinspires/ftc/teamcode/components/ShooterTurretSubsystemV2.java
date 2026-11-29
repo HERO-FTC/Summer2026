@@ -23,7 +23,7 @@ public class ShooterTurretSubsystemV2 {
     private static final double STOPPER_CLOSED = 0.2;
     private static final double STOPPER_OPEN = 0.61;
 
-    private static final double TARGET_RPM = 6000 * 0.50;
+    private static final double TARGET_RPM = 6000 * 0.455;
 
     public ShooterTurretSubsystemV2(RoboInit robot) {
 
@@ -72,6 +72,10 @@ public class ShooterTurretSubsystemV2 {
 
     public void setStopper(boolean open) {
         stopper.setPosition(open ? STOPPER_OPEN : STOPPER_CLOSED);
+    }
+
+    public double getTargetRPM() {
+        return TARGET_RPM;
     }
 
     public double getOuttakeRPM() {
