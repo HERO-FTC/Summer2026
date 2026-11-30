@@ -1,21 +1,14 @@
 
 package org.firstinspires.ftc.teamcode.Autonomous;
 
-import com.pedropathing.follower.Follower;
-import com.pedropathing.geometry.BezierLine;
-import com.pedropathing.geometry.Pose;
-import com.pedropathing.paths.PathChain;
-import com.pedropathing.util.Timer;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
-import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
+import org.firstinspires.ftc.teamcode.components.AprilTagAutoSubsystem;
 import org.firstinspires.ftc.teamcode.config.RobotInit;
 import org.firstinspires.ftc.teamcode.components.intakeSubsystem;
 import org.firstinspires.ftc.teamcode.components.ShooterTurretSubsystem;
-import org.firstinspires.ftc.teamcode.components.AprilTagAutoSubsystem;
 
 @Autonomous(name = "High Blue Auto", group = "Competition")
 public class highBlue extends LinearOpMode {
