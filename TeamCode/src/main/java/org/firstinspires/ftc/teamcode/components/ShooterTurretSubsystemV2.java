@@ -14,7 +14,7 @@ public class ShooterTurretSubsystemV2 {
     private final Servo flowerBar;
     private final Servo stopper;
 
-    private static final double BRAKE_ON = 0;
+    private static final double BRAKE_ON = 0.001;
     private static final double BRAKE_OFF = 0.51;
 
     private static final double FLOWER_SERVO_DOWN = 0.6;
@@ -23,7 +23,7 @@ public class ShooterTurretSubsystemV2 {
     private static final double STOPPER_CLOSED = 0.2;
     private static final double STOPPER_OPEN = 0.61;
 
-    private static final double TARGET_RPM = 6000 * 0.55;
+    private static final double TARGET_RPM = 6000 * 0.455;
 
     public ShooterTurretSubsystemV2(RoboInit robot) {
 
@@ -36,15 +36,19 @@ public class ShooterTurretSubsystemV2 {
         outtake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
         stopper.setPosition(STOPPER_CLOSED);
-        //flowerBar.setPosition(FLOWER_SERVO_UP);
+
+        // Flower bar initialization disabled.
+        // flowerBar.setPosition(FLOWER_SERVO_UP);
     }
 
     public void flowerServoUp() {
-        flowerBar.setPosition(FLOWER_SERVO_UP);
+        // Disabled temporarily.
+        // flowerBar.setPosition(FLOWER_SERVO_UP);
     }
 
     public void flowerServoDown() {
-        flowerBar.setPosition(FLOWER_SERVO_DOWN);
+        // Disabled temporarily.
+        // flowerBar.setPosition(FLOWER_SERVO_DOWN);
     }
 
     public void startFlywheel() {
@@ -70,6 +74,10 @@ public class ShooterTurretSubsystemV2 {
         stopper.setPosition(open ? STOPPER_OPEN : STOPPER_CLOSED);
     }
 
+    public double getTargetRPM() {
+        return TARGET_RPM;
+    }
+
     public double getOuttakeRPM() {
         return outtake.getVelocity() * 60.0 / 28.0;
     }
@@ -77,6 +85,8 @@ public class ShooterTurretSubsystemV2 {
     public void stop() {
         outtake.setPower(0);
         stopper.setPosition(STOPPER_CLOSED);
-        flowerBar.setPosition(FLOWER_SERVO_UP);
+
+        // Flower bar shutdown command disabled.
+        // flowerBar.setPosition(FLOWER_SERVO_UP);
     }
 }
