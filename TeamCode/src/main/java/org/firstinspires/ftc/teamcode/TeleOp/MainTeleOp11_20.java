@@ -1,4 +1,3 @@
-
 package org.firstinspires.ftc.teamcode.TeleOp;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
@@ -35,6 +34,8 @@ public class MainTeleOp11_20 extends LinearOpMode {
         boolean previousY = false;
         boolean previousRB = false;
 
+        boolean previousDpadUp = false;
+        long previousTrimTimeNs = System.nanoTime();
         boolean previousDpadDown = false;
         boolean previousDpadRight = false;
 
@@ -45,9 +46,11 @@ public class MainTeleOp11_20 extends LinearOpMode {
 
         telemetry.addLine("BioBuzz TeleOp Initialized");
         telemetry.addLine("Stopper: CLOSED");
-        telemetry.addLine("Turret Auto Aim: READY");
+        telemetry.addLine("Gamepad 2: Cross intake, Square outtake, Triangle reverse");
+        telemetry.addLine("Gamepad 1 D-Pad UP: Toggle turret auto aim");
+        telemetry.addLine("Gamepad 2 Hold Right Stick LEFT/RIGHT to trim aim");
         telemetry.addLine("Gamepad 1 D-Pad DOWN: Reset to (0, 0)");
-        telemetry.addLine("Gamepad 1 D-Pad RIGHT: Reset to (72, 0)");
+        telemetry.addLine("Gamepad 1 D-Pad RIGHT: Reset to (0, 72)");
         telemetry.update();
 
         waitForStart();
@@ -68,27 +71,37 @@ public class MainTeleOp11_20 extends LinearOpMode {
                         gamepad1.left_trigger
                 );
 
-                if (gamepad2.a && !previousA) {
+                if (gamepad2.cross && !previousA) {
                     intakeRunning = !intakeRunning;
                 }
 
-                if (gamepad2.x && !previousX) {
+                if (gamepad2.square && !previousX) {
                     outtakeRunning = !outtakeRunning;
                 }
 
-                if (gamepad2.y && !previousY) {
+                if (gamepad2.triangle && !previousY) {
                     reverseEverything = !reverseEverything;
                 }
 
-                // Gamepad 1 D-pad DOWN: Reset to field origin (0, 0)
-                if (gamepad1.dpad_down && !previousDpadDown) {
-                    turret.resetPosition(0.0, 0.0);
+                if (gamepad1.dpad_up && !previousDpadUp) {
+                    turret.setEnabled(!turret.isEnabled());
                 }
 
-                // Gamepad 1 D-pad RIGHT: Reset to (72, 0)
-                else if (gamepad1.dpad_right && !previousDpadRight) {
-                    turret.resetPosition(72.0, 0.0);
+                long nowNs = System.nanoTime();
+                double trimSeconds = Math.min((nowNs - previousTrimTimeNs) * 1e-9, 0.05);
+                previousTrimTimeNs = nowNs;
+
+                if (turret.isEnabled()) {
+                    if (gamepad1.dpad_down && !previousDpadDown) {
+                        turret.resetPosition(0.0, 0.0);
+                    } else if (gamepad1.dpad_right && !previousDpadRight) {
+                        turret.resetPosition(0.0, 72.0);
+                    }
+
+                    turret.adjustAimTrim(gamepad2.right_stick_x, trimSeconds);
                 }
+
+                previousDpadUp = gamepad1.dpad_up;
 
                 if (gamepad2.right_bumper && !previousRB) {
                     brakeEngaged = !brakeEngaged;
@@ -107,9 +120,9 @@ public class MainTeleOp11_20 extends LinearOpMode {
                     previousFlowerDown = flowerDown;
                 }
 
-                previousA = gamepad2.a;
-                previousX = gamepad2.x;
-                previousY = gamepad2.y;
+                previousA = gamepad2.cross;
+                previousX = gamepad2.square;
+                previousY = gamepad2.triangle;
                 previousRB = gamepad2.right_bumper;
 
                 previousDpadDown = gamepad1.dpad_down;
