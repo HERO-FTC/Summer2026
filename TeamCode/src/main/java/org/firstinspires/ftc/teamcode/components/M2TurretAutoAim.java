@@ -2,6 +2,8 @@
 //NIDHIR PUT THIS CODE IN NOTEPAD JUST IN CASE
 package org.firstinspires.ftc.teamcode.components;
 
+import android.content.SharedPreferences;
+import android.content.Context;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.PwmControl;
@@ -15,10 +17,10 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 
 public class M2TurretAutoAim {
 
-    private static final String TEST_LABEL = "Test 11 - Chassis Centered Limits";
+    private static final String TEST_LABEL = "Test 22 - 0.300 Startup Aim";
 
-    private static final double TARGET_X = 70.5;
-    private static final double TARGET_Y = 72.0;
+    private static final double TARGET_X = 50.75;
+    private static final double TARGET_Y = 70.75;
 
     private static final double START_X = 0.0;
     private static final double START_Y = 0.0;
@@ -29,17 +31,13 @@ public class M2TurretAutoAim {
 
     private static final int PWM_MIN = 500;
     private static final int PWM_MAX = 2500;
-    private static final double DEGREES_PER_SERVO_TRAVEL = 180.0;
+    private static final double DEGREES_PER_SERVO_TRAVEL = 160.0;
 
     // Lower commands move right. The startup aim and chassis forward are separate.
-    private static final double START_SERVO_POSITION = 0.000;
-    private static final double FORWARD_SERVO_POSITION = 0.250;
-    private static final double MIN_CHASSIS_ANGLE = -90.0;
-    private static final double MAX_CHASSIS_ANGLE = 90.0;
+    private static final double FORWARD_SERVO_POSITION = 1.0;
+    private static final double MIN_CHASSIS_ANGLE = -DEGREES_PER_SERVO_TRAVEL;
+    private static final double MAX_CHASSIS_ANGLE = 0.0;
 
-    private static final double START_CHASSIS_ANGLE =
-            (START_SERVO_POSITION - FORWARD_SERVO_POSITION)
-                    * DEGREES_PER_SERVO_TRAVEL;
 
     private static final double START_AIM_ANGLE = Math.toDegrees(
             Math.atan2(
@@ -48,11 +46,29 @@ public class M2TurretAutoAim {
             )
     );
 
-    private static final double TRANSLATION_LEAD_SECONDS = 0.050;
+    private static final double START_SERVO_POSITION = 0.300; ///CONTROLS INIT POSITION////
+    private static final String STARTUP_PREF_KEY = "goalAtStartMountV2";
+
+    private static final double TRANSLATION_LEAD_SECONDS = 0.070;
     private static final double ROTATION_LEAD_SECONDS = 0.040;
     private static final double MAX_SAMPLE_GAP_SECONDS = 0.100;
-    private static final double MAX_POSITION_LEAD_INCHES = 3.0;
+    private static final double MAX_POSITION_LEAD_INCHES = 4.0;
     private static final double MAX_HEADING_LEAD_DEGREES = 8.0;
+
+    private static final double TRIM_DEGREES_PER_SECOND = 44.0;
+    private static final double TRIM_STICK_DEADBAND = 0.35;
+    private static final double MAX_TRIM_DEGREES = 45.0;
+    private static final double REAR_WRAP_HYSTERESIS_DEGREES = 8.0;
+
+    private final SharedPreferences settings;
+    private double startupPosition;
+    private boolean startupAdjusted;
+
+    private boolean enabled = true;
+    private double aimTrimDegrees;
+    private double previousLimitedAngle;
+    private boolean targetWasReachable = true;
+    private boolean wrapping;
 
     private final GoBildaPinpointDriver pinpoint;
     private final ServoImplEx turretServo;
@@ -81,18 +97,72 @@ public class M2TurretAutoAim {
         );
         pinpoint.resetPosAndIMU();
 
-        sendServo(START_SERVO_POSITION);
+        settings = hardwareMap.appContext.getSharedPreferences("m2_pinpoint_mount", Context.MODE_PRIVATE);
+        startupPosition = Range.clip(settings.getFloat(STARTUP_PREF_KEY, (float) START_SERVO_POSITION), 0.0, 1.0);
+        sendServo(startupPosition);
     }
 
     public void start() {
+        if (startupAdjusted) {
+            settings.edit().putFloat(STARTUP_PREF_KEY, (float) startupPosition).apply();
+        }
         lastPinpointInterruption = null;
         resetPosition(START_X, START_Y);
     }
 
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public void setEnabled(boolean enabled) {
+        if (this.enabled == enabled) {
+            return;
+        }
+
+        this.enabled = enabled;
+        previousPoseTimeNs = 0;
+        previousLimitedAngle = 0.0;
+        targetWasReachable = true;
+        wrapping = false;
+
+        if (!enabled) {
+            turretServo.setPwmDisable();
+            lastServoPosition = -1.0;
+        }
+    }
+
+    public void adjustAimTrim(double stickX, double elapsedSeconds) {
+        if (enabled && Math.abs(stickX) > TRIM_STICK_DEADBAND) {
+            // Positive stick X moves right, a negative chassis angle.
+            aimTrimDegrees = Range.clip(
+                    aimTrimDegrees - stickX * TRIM_DEGREES_PER_SECOND * elapsedSeconds,
+                    -MAX_TRIM_DEGREES,
+                    MAX_TRIM_DEGREES
+            );
+        }
+    }
+
     // Use the D-pad resets when the chassis is aligned to field zero.
+    public void adjustStartupAim(double stickX, double elapsedSeconds, Telemetry telemetry) {
+        if (Math.abs(stickX) > TRIM_STICK_DEADBAND) {
+            startupPosition = Range.clip(startupPosition - stickX * TRIM_DEGREES_PER_SECOND
+                    * elapsedSeconds / DEGREES_PER_SERVO_TRAVEL, 0.0, 1.0);
+            sendServo(startupPosition);
+            startupAdjusted = true;
+        }
+        telemetry.addLine(TEST_LABEL);
+        telemetry.addData("Startup Servo Position", "%.3f", lastServoPosition);
+    }
+
     public void resetPosition(double x, double y) {
+        if (!enabled) {
+            return;
+        }
         previousPoseTimeNs = 0;
 
+        previousLimitedAngle = 0.0;
+        targetWasReachable = true;
+        wrapping = false;
         pinpoint.setPosition(new Pose2D(
                 DistanceUnit.INCH,
                 x,
@@ -107,6 +177,13 @@ public class M2TurretAutoAim {
 
     public void update(Telemetry telemetry) {
         telemetry.addLine(TEST_LABEL);
+        telemetry.addData("Turret Auto Aim", enabled ? "ON" : "OFF");
+        telemetry.addData("Turret Trim (right positive)", "%+.1f deg", -aimTrimDegrees);
+
+        if (!enabled) {
+            return;
+        }
+
         telemetry.addData("Goal X / Y", "%.2f / %.2f", TARGET_X, TARGET_Y);
 
         pinpoint.update();
@@ -163,6 +240,8 @@ public class M2TurretAutoAim {
             }
         }
 
+        double commandSeconds = previousPoseTimeNs == 0 ? 0.02
+                : Math.min((nowNs - previousPoseTimeNs) * 1e-9, 0.05);
         previousPoseTimeNs = nowNs;
         previousRobotX = robotX;
         previousRobotY = robotY;
@@ -176,8 +255,25 @@ public class M2TurretAutoAim {
         boolean withinServoLimits = requestedPosition >= 0.0
                 && requestedPosition <= 1.0;
 
-        sendServo(Range.clip(requestedPosition, 0.0, 1.0));
+        boolean targetReachable = withinChassisLimits && withinServoLimits;
+        double servoPosition = Range.clip(requestedPosition, 0.0, 1.0);
+        if (lastServoPosition >= 0.0) {
+            double error = servoPosition - lastServoPosition;
+            // Ramp large endpoint changes. Keep following the live target during recovery.
+            if ((!targetReachable || !targetWasReachable) && Math.abs(error) > 0.20) {
+                wrapping = true;
+            }
+            if (wrapping) {
+                double maxStep = 2.5 * commandSeconds;
+                servoPosition = lastServoPosition + Range.clip(error, -maxStep, maxStep);
+                wrapping = Math.abs(error) > maxStep;
+            }
+        }
+        sendServo(servoPosition);
+        targetWasReachable = targetReachable;
 
+        telemetry.addData("Aim State", wrapping ? (targetReachable ? "REACQUIRING" : "WRAPPING")
+                : (targetReachable ? "TRACKING" : "AT LIMIT"));
         telemetry.addData("Pinpoint X / Y", "%.2f / %.2f", robotX, robotY);
         telemetry.addData("Robot Heading", "%.1f", robotHeading);
         telemetry.addData(
@@ -186,6 +282,7 @@ public class M2TurretAutoAim {
                 calculateFieldBearing(robotX, robotY, robotHeading)
         );
         telemetry.addData("Requested Chassis Aim", "%.1f deg", requestedAngle);
+        telemetry.addData("Limited Chassis Aim", "%.1f deg", previousLimitedAngle);
         telemetry.addData("Servo Position", "%.3f", lastServoPosition);
         telemetry.addData("Target Reachable", withinChassisLimits && withinServoLimits);
 
@@ -205,6 +302,7 @@ public class M2TurretAutoAim {
         double bearingAtStart = calculateFieldBearing(START_X, START_Y, heading);
         double bearingAtRobot = calculateFieldBearing(x, y, heading);
 
+        // Test 6 used the same heading for both bearings.
         double turnCorrection = bearingAtStart - heading - START_AIM_ANGLE;
         double translationCorrection = AngleUnit.normalizeDegrees(
                 bearingAtStart - bearingAtRobot
@@ -212,7 +310,8 @@ public class M2TurretAutoAim {
 
         // Zero is chassis forward. Negative is right, positive is left.
         return AngleUnit.normalizeDegrees(
-                START_CHASSIS_ANGLE + turnCorrection + translationCorrection
+                (startupPosition - FORWARD_SERVO_POSITION) * DEGREES_PER_SERVO_TRAVEL
+                        + turnCorrection + translationCorrection + aimTrimDegrees
         );
     }
 
@@ -223,6 +322,15 @@ public class M2TurretAutoAim {
                 MAX_CHASSIS_ANGLE
         );
 
+        // For bearings outside the clockwise sweep, use the nearer endpoint.
+        double switchAngle = 180.0 + MIN_CHASSIS_ANGLE / 2.0;
+        if (requestedAngle > switchAngle + REAR_WRAP_HYSTERESIS_DEGREES
+                || (requestedAngle > switchAngle - REAR_WRAP_HYSTERESIS_DEGREES
+                    && previousLimitedAngle == MIN_CHASSIS_ANGLE)) {
+            limitedAngle = MIN_CHASSIS_ANGLE;
+        }
+
+        previousLimitedAngle = limitedAngle;
         return FORWARD_SERVO_POSITION + limitedAngle / DEGREES_PER_SERVO_TRAVEL;
     }
 
@@ -240,8 +348,11 @@ public class M2TurretAutoAim {
     }
 
     private void sendServo(double position) {
-        if (Math.abs(position - lastServoPosition) >= 0.001) {
+        if (Math.abs(position - lastServoPosition) >= 0.0003) {
             turretServo.setPosition(position);
+            if (lastServoPosition < 0.0) {
+                turretServo.setPwmEnable();
+            }
             lastServoPosition = position;
         }
     }
@@ -266,8 +377,8 @@ public class M2TurretAutoAim {
 //
 //    private static final String TEST_LABEL = "Test 10 - Full Right Startup";
 //
-//    private static final double TARGET_X = 70.5;
-//    private static final double TARGET_Y = 72.0;
+//    private static final double TARGET_X = 50.75;
+//    private static final double TARGET_Y = 70.75;
 //
 //    private static final double START_X = 0.0;
 //    private static final double START_Y = 0.0;
@@ -278,11 +389,10 @@ public class M2TurretAutoAim {
 //
 //    private static final int PWM_MIN = 500;
 //    private static final int PWM_MAX = 2500;
-//    private static final double DEGREES_PER_SERVO_TRAVEL = 180.0;
+//    private static final double DEGREES_PER_SERVO_TRAVEL = 160.0;
 //
 //    // Lower commands move the turret toward chassis right.
-//    private static final double START_SERVO_POSITION = 0.000;
-//
+////
 //    private static final double START_AIM_ANGLE = Math.toDegrees(
 //            Math.atan2(
 //                    TARGET_Y - START_Y - TURRET_OFFSET_Y,

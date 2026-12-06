@@ -19,7 +19,7 @@ public class ServoTestInc extends LinearOpMode {
     @Override
     public void runOpMode() {
 
-        servo = hardwareMap.get(Servo.class, "brake");
+        servo = hardwareMap.get(Servo.class, "turretAim");
 
         servo.setPosition(position);
 

@@ -61,7 +61,7 @@ import static org.firstinspires.ftc.teamcode.config.TurretLookupConstants.*;
  *  flywheel speed / shooter angle (ShooterTurretSubsystemV2), not this table.
  * =====================================================================================
  */
-@TeleOp(name = "Turret Lookup Tuner", group = "Tuning")
+@TeleOp(name = "Turret Lookup Tuner")
 public class TurretLookupTuner extends LinearOpMode {
 
     /** Feed pollen only once the flywheel is at this fraction of its target RPM. */
