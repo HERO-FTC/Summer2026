@@ -27,7 +27,7 @@ public class MainTeleOp11_20 extends LinearOpMode {
         boolean intakeRunning = false;
         boolean outtakeRunning = false;
         boolean brakeEngaged = false;
-        boolean reverseEverything = false;
+        boolean intakeReversed = false;
 
         boolean previousA = false;
         boolean previousX = false;
@@ -53,7 +53,19 @@ public class MainTeleOp11_20 extends LinearOpMode {
         telemetry.addLine("Gamepad 1 D-Pad RIGHT: Reset to (0, 72)");
         telemetry.update();
 
+        while (opModeInInit()) {
+            long nowNs = System.nanoTime();
+            double elapsed = Math.min((nowNs - previousTrimTimeNs) * 1e-9, 0.05);
+            previousTrimTimeNs = nowNs;
+            telemetry.addLine("GP2 Cross/A intake, Square/X outtake, Triangle/Y reverse intake");
+            turret.adjustStartupAim(gamepad2.right_stick_x, elapsed, telemetry);
+            telemetry.addLine("GP2 right stick aligns to goal. START saves alignment.");
+            telemetry.update();
+            idle();
+        }
+
         waitForStart();
+        if (isStopRequested()) return;
         turret.start();
 
         try {
@@ -71,16 +83,18 @@ public class MainTeleOp11_20 extends LinearOpMode {
                         gamepad1.left_trigger
                 );
 
-                if (gamepad2.cross && !previousA) {
-                    intakeRunning = !intakeRunning;
+                if ((gamepad2.cross || gamepad2.a) && !previousA) {
+                    intakeRunning = !intakeRunning || intakeReversed;
+                    intakeReversed = false;
                 }
 
-                if (gamepad2.square && !previousX) {
+                if ((gamepad2.square || gamepad2.x) && !previousX) {
                     outtakeRunning = !outtakeRunning;
                 }
 
-                if (gamepad2.triangle && !previousY) {
-                    reverseEverything = !reverseEverything;
+                if ((gamepad2.triangle || gamepad2.y) && !previousY) {
+                    intakeReversed = !intakeReversed;
+                    intakeRunning = intakeReversed;
                 }
 
                 if (gamepad1.dpad_up && !previousDpadUp) {
@@ -120,16 +134,16 @@ public class MainTeleOp11_20 extends LinearOpMode {
                     previousFlowerDown = flowerDown;
                 }
 
-                previousA = gamepad2.cross;
-                previousX = gamepad2.square;
-                previousY = gamepad2.triangle;
+                previousA = (gamepad2.cross || gamepad2.a);
+                previousX = (gamepad2.square || gamepad2.x);
+                previousY = (gamepad2.triangle || gamepad2.y);
                 previousRB = gamepad2.right_bumper;
 
                 previousDpadDown = gamepad1.dpad_down;
                 previousDpadRight = gamepad1.dpad_right;
 
 
-                double intakePower = intakeRunning ? (reverseEverything ? -1.0 : 1.0) : 0.0;
+                double intakePower = intakeRunning ? (intakeReversed ? -1.0 : 1.0) : 0.0;
                 intake.run(intakePower);
 
                 if (outtakeRunning) {
@@ -147,7 +161,7 @@ public class MainTeleOp11_20 extends LinearOpMode {
                 telemetry.addData(
                         "Intake",
                         intakeRunning ?
-                                (reverseEverything ? "REVERSE" : "ON") :
+                                (intakeReversed ? "REVERSE" : "ON") :
                                 "OFF"
                 );
 

@@ -22,7 +22,7 @@ public class ShooterTurretSubsystemV2 {
     private static final double STOPPER_CLOSED = 0.2;
     private static final double STOPPER_OPEN = 0.61;
 
-    private static final double TARGET_RPM = 6000 * 0.355;
+    private static final double TARGET_RPM = 6000 * 0.455;
 
     public ShooterTurretSubsystemV2(RoboInit robot) {
 

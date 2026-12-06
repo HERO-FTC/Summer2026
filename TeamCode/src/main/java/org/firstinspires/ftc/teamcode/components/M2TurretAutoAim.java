@@ -2,6 +2,8 @@
 //NIDHIR PUT THIS CODE IN NOTEPAD JUST IN CASE
 package org.firstinspires.ftc.teamcode.components;
 
+import android.content.SharedPreferences;
+import android.content.Context;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.PwmControl;
@@ -15,7 +17,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 
 public class M2TurretAutoAim {
 
-    private static final String TEST_LABEL = "Test 19 - Adaptive Wrap and Reacquire";
+    private static final String TEST_LABEL = "Test 22 - 0.300 Startup Aim";
 
     private static final double TARGET_X = 50.75;
     private static final double TARGET_Y = 70.75;
@@ -44,9 +46,8 @@ public class M2TurretAutoAim {
             )
     );
 
-    private static final double START_CHASSIS_ANGLE = -45.0;
-    private static final double START_SERVO_POSITION =
-            FORWARD_SERVO_POSITION + START_CHASSIS_ANGLE / DEGREES_PER_SERVO_TRAVEL;
+    private static final double START_SERVO_POSITION = 0.300; ///CONTROLS INIT POSITION////
+    private static final String STARTUP_PREF_KEY = "goalAtStartMountV2";
 
     private static final double TRANSLATION_LEAD_SECONDS = 0.070;
     private static final double ROTATION_LEAD_SECONDS = 0.040;
@@ -54,10 +55,14 @@ public class M2TurretAutoAim {
     private static final double MAX_POSITION_LEAD_INCHES = 4.0;
     private static final double MAX_HEADING_LEAD_DEGREES = 8.0;
 
-    private static final double TRIM_DEGREES_PER_SECOND = 22.0;
+    private static final double TRIM_DEGREES_PER_SECOND = 44.0;
     private static final double TRIM_STICK_DEADBAND = 0.35;
     private static final double MAX_TRIM_DEGREES = 45.0;
     private static final double REAR_WRAP_HYSTERESIS_DEGREES = 8.0;
+
+    private final SharedPreferences settings;
+    private double startupPosition;
+    private boolean startupAdjusted;
 
     private boolean enabled = true;
     private double aimTrimDegrees;
@@ -92,10 +97,15 @@ public class M2TurretAutoAim {
         );
         pinpoint.resetPosAndIMU();
 
-        sendServo(START_SERVO_POSITION);
+        settings = hardwareMap.appContext.getSharedPreferences("m2_pinpoint_mount", Context.MODE_PRIVATE);
+        startupPosition = Range.clip(settings.getFloat(STARTUP_PREF_KEY, (float) START_SERVO_POSITION), 0.0, 1.0);
+        sendServo(startupPosition);
     }
 
     public void start() {
+        if (startupAdjusted) {
+            settings.edit().putFloat(STARTUP_PREF_KEY, (float) startupPosition).apply();
+        }
         lastPinpointInterruption = null;
         resetPosition(START_X, START_Y);
     }
@@ -133,6 +143,17 @@ public class M2TurretAutoAim {
     }
 
     // Use the D-pad resets when the chassis is aligned to field zero.
+    public void adjustStartupAim(double stickX, double elapsedSeconds, Telemetry telemetry) {
+        if (Math.abs(stickX) > TRIM_STICK_DEADBAND) {
+            startupPosition = Range.clip(startupPosition - stickX * TRIM_DEGREES_PER_SECOND
+                    * elapsedSeconds / DEGREES_PER_SERVO_TRAVEL, 0.0, 1.0);
+            sendServo(startupPosition);
+            startupAdjusted = true;
+        }
+        telemetry.addLine(TEST_LABEL);
+        telemetry.addData("Startup Servo Position", "%.3f", lastServoPosition);
+    }
+
     public void resetPosition(double x, double y) {
         if (!enabled) {
             return;
@@ -289,7 +310,8 @@ public class M2TurretAutoAim {
 
         // Zero is chassis forward. Negative is right, positive is left.
         return AngleUnit.normalizeDegrees(
-                START_CHASSIS_ANGLE + turnCorrection + translationCorrection + aimTrimDegrees
+                (startupPosition - FORWARD_SERVO_POSITION) * DEGREES_PER_SERVO_TRAVEL
+                        + turnCorrection + translationCorrection + aimTrimDegrees
         );
     }
 
