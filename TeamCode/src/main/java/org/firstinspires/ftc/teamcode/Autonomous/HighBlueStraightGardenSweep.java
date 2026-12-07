@@ -17,21 +17,25 @@ import org.firstinspires.ftc.teamcode.pedroPathing.BioBuzzConstants;
 @Autonomous(name = "High Blue - Two Shot Garden", group = "Pedro Pathing")
 public class HighBlueStraightGardenSweep extends OpMode {
     private static final double SWEEP_POWER = 0.40;
-    private static final double CROSSING_POWER = 0.90;
-    private static final double LOW_SCORE_APPROACH_POWER = 0.35;
-    private static final double LOW_SCORE_SLOWDOWN_INCHES = 28.0;
+    private static final double CROSSING_POWER = 1.0;
+    private static final double LOW_SCORE_APPROACH_POWER = 0.55;
+    private static final double LOW_SCORE_SLOWDOWN_INCHES = 14.0;
     private static final double LOW_SCORE_SETTLE_TIMEOUT_MS = 850;
     private static final double END_TIMEOUT_MS = 500;
     private static final double OPENING_SPINUP_SECONDS = 5.0;
     private static final double GARDEN_HOLD_SECONDS = 1.0;
-    private static final double SECOND_SHOT_DELAY_SECONDS = 1.0;
+    private static final double LOW_SIDE_TURRET_POSITION = 0.65;
+    private static final double SECOND_SHOT_POSITION_TOLERANCE_INCHES = 3.0;
+    private static final double SECOND_SHOT_HEADING_TOLERANCE_DEGREES = 4.0;
+    private static final double SECOND_SHOT_SETTLE_SECONDS = 0.20;
+    private static final double SECOND_SHOT_TIMEOUT_SECONDS = 2.5;
     private static final double FEED_SECONDS = 1.5;
     private static final double FOLLOW_THROUGH_SECONDS = 1.5;
 
     private final Pose start = new Pose(107, 130, 0);
     private final Pose gardenExit = new Pose(133, 130, 0);
     private final Pose sideLane = new Pose(123, 115, 0);
-    private final Pose lowScore = new Pose(113.61887647337832, 12.95504961175434, 0);
+    private final Pose lowScore = new Pose(129.61887647337832, 12.95504961175434, Math.PI);
 
     // Previous flower route, staged for the full autonomous:
     // private final Pose highScore = pose(83, 129.375, 270);
@@ -44,17 +48,19 @@ public class HighBlueStraightGardenSweep extends OpMode {
     //         TRANSIT_POWER),
 
     private Follower follower;
+    private RoboInit robot;
     private IntakeSubsystemV2 intake;
     private ShooterTurretSubsystemV2 outtake;
     // private GardenShotTagCheck tagCheck;
     private PathChain sweep;
     private PathChain crossToLowSide;
     private final ElapsedTime shotTimer = new ElapsedTime();
+    private final ElapsedTime settleTimer = new ElapsedTime();
     private Phase phase = Phase.READY;
 
     @Override
     public void init() {
-        RoboInit robot = new RoboInit(hardwareMap);
+        robot = new RoboInit(hardwareMap);
         intake = new IntakeSubsystemV2(robot, hardwareMap);
         outtake = new ShooterTurretSubsystemV2(robot);
         outtake.setBrake(false);
@@ -78,6 +84,7 @@ public class HighBlueStraightGardenSweep extends OpMode {
 
     @Override
     public void start() {
+        robot.turret.setPosition(0.20);
         phase = Phase.OPENING_SPINUP;
         outtake.startFlywheel();
         intake.run(1.0);
@@ -103,18 +110,30 @@ public class HighBlueStraightGardenSweep extends OpMode {
             phase = Phase.HOLDING_AT_GARDEN;
         } else if (phase == Phase.HOLDING_AT_GARDEN
                 && shotTimer.seconds() >= GARDEN_HOLD_SECONDS) {
+            robot.turret.setPosition(LOW_SIDE_TURRET_POSITION);
             follower.followPath(crossToLowSide, CROSSING_POWER, true);
             phase = Phase.CROSSING_TO_LOW_SIDE;
         } else if (phase == Phase.CROSSING_TO_LOW_SIDE && !follower.isBusy()) {
+            follower.setMaxPowerScaling(CROSSING_POWER);
+            follower.holdPoint(lowScore, false);
             // tagCheck.begin();
             // phase = Phase.WAITING_FOR_TAG;
             shotTimer.reset();
+            settleTimer.reset();
             phase = Phase.SECOND_SHOT_DELAY;
         // } else if (phase == Phase.WAITING_FOR_TAG && tagCheck.readyToShoot()) {
         //     beginFeed(Phase.FINAL_FEED);
-        } else if (phase == Phase.SECOND_SHOT_DELAY
-                && shotTimer.seconds() >= SECOND_SHOT_DELAY_SECONDS) {
-            beginFeed(Phase.FINAL_FEED);
+        } else if (phase == Phase.SECOND_SHOT_DELAY) {
+            if (!atLowScorePose()) {
+                settleTimer.reset();
+            }
+            if (settleTimer.seconds() >= SECOND_SHOT_SETTLE_SECONDS) {
+                beginFeed(Phase.FINAL_FEED);
+            } else if (shotTimer.seconds() >= SECOND_SHOT_TIMEOUT_SECONDS) {
+                stopMechanisms();
+                phase = Phase.FINISHED;
+                telemetry.log().add("Second shot skipped: low pose did not settle");
+            }
         } else if (phase == Phase.FINAL_FEED && shotTimer.seconds() >= FEED_SECONDS) {
             outtake.setStopper(false);
             intake.stop();
@@ -146,6 +165,17 @@ public class HighBlueStraightGardenSweep extends OpMode {
         if (follower != null) {
             follower.breakFollowing();
         }
+    }
+
+    private boolean atLowScorePose() {
+        Pose current = follower.getPose();
+        double distance = Math.hypot(lowScore.getX() - current.getX(),
+                lowScore.getY() - current.getY());
+        double delta = lowScore.getHeading() - current.getHeading();
+        double headingError = Math.toDegrees(Math.atan2(Math.sin(delta), Math.cos(delta)));
+        telemetry.addData("Low pose error", "%.1f in / %+.1f deg", distance, headingError);
+        return distance <= SECOND_SHOT_POSITION_TOLERANCE_INCHES
+                && Math.abs(headingError) <= SECOND_SHOT_HEADING_TOLERANCE_DEGREES;
     }
 
     private void slowDownForLowScore() {

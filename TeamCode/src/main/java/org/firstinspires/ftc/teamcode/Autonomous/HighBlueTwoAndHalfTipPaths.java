@@ -15,13 +15,14 @@ public class HighBlueTwoAndHalfTipPaths extends OpMode {
     private static final double FOLLOW_THROUGH_SECONDS = 1.5;
 
     private final ElapsedTime timer = new ElapsedTime();
+    private RoboInit robot;
     private IntakeSubsystemV2 intake;
     private ShooterTurretSubsystemV2 outtake;
     private Phase phase = Phase.READY;
 
     @Override
     public void init() {
-        RoboInit robot = new RoboInit(hardwareMap);
+        robot = new RoboInit(hardwareMap);
         intake = new IntakeSubsystemV2(robot, hardwareMap);
         outtake = new ShooterTurretSubsystemV2(robot);
         outtake.setBrake(false);
@@ -30,6 +31,7 @@ public class HighBlueTwoAndHalfTipPaths extends OpMode {
 
     @Override
     public void start() {
+        robot.turret.setPosition(0.65);
         outtake.startFlywheel();
         intake.run(1.0);
         intake.updateIntake2(false, 1.0);
