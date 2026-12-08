@@ -38,21 +38,14 @@ public class M2TurretAutoAim {
     private static final double MIN_CHASSIS_ANGLE = 0.0;
     private static final double MAX_CHASSIS_ANGLE = 360.0;
 
-    private static final double START_AIM_ANGLE = Math.toDegrees(
-            Math.atan2(
-                    TARGET_Y - START_Y - TURRET_OFFSET_Y,
-                    TARGET_X - START_X - TURRET_OFFSET_X
-            )
-    );
+    private static final double START_SERVO_POSITION = 1.0;
+    private static final String STARTUP_PREF_KEY = "fixedFieldGoalStartupV1";
 
-    private static final double START_SERVO_POSITION = 1.0; // Starts straight forward at position 1.0.
-    private static final String STARTUP_PREF_KEY =
-"goalAtStartMount_360_Clockwise";
-
-    private static final double TRANSLATION_LEAD_SECONDS = 0.070;
+    private static final double TRANSLATION_LEAD_SECONDS = 0.120;
     private static final double ROTATION_LEAD_SECONDS = 0.040;
     private static final double MAX_SAMPLE_GAP_SECONDS = 0.100;
-    private static final double MAX_POSITION_LEAD_INCHES = 4.0;
+    private static final double MAX_TRANSLATION_LEAD_DEGREES = 8.0;
+    private static final double WRAP_SERVO_UNITS_PER_SECOND = 3.5;
     private static final double MAX_HEADING_LEAD_DEGREES = 8.0;
 
     private static final double TRIM_DEGREES_PER_SECOND = 44.0;
@@ -66,7 +59,7 @@ public class M2TurretAutoAim {
     private boolean enabled = true;
     private double aimTrimDegrees;
     private double previousLimitedAngle;
-    private boolean targetWasReachable = true;
+    private double previousRequestedPosition = Double.NaN;
     private boolean wrapping;
 
     private final GoBildaPinpointDriver pinpoint;
@@ -76,8 +69,6 @@ public class M2TurretAutoAim {
     private GoBildaPinpointDriver.DeviceStatus lastPinpointInterruption;
 
     private long previousPoseTimeNs;
-    private double previousRobotX;
-    private double previousRobotY;
     private double previousRobotHeading;
 
     public M2TurretAutoAim(HardwareMap hardwareMap) {
@@ -86,13 +77,13 @@ public class M2TurretAutoAim {
 
         turretServo.setPwmRange(new PwmControl.PwmRange(PWM_MIN, PWM_MAX));
 
-        pinpoint.setOffsets(2.5, -4.75, DistanceUnit.INCH);
+        pinpoint.setOffsets(-4.75, 2.5, DistanceUnit.INCH);
         pinpoint.setEncoderResolution(
                 GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD
         );
         pinpoint.setEncoderDirections(
                 GoBildaPinpointDriver.EncoderDirection.REVERSED,
-                GoBildaPinpointDriver.EncoderDirection.REVERSED
+                GoBildaPinpointDriver.EncoderDirection.FORWARD
         );
         pinpoint.resetPosAndIMU();
 
@@ -126,7 +117,7 @@ startupPosition).apply();
         this.enabled = enabled;
         previousPoseTimeNs = 0;
         previousLimitedAngle = 0.0;
-        targetWasReachable = true;
+        previousRequestedPosition = Double.NaN;
         wrapping = false;
 
         if (!enabled) {
@@ -166,7 +157,7 @@ TRIM_DEGREES_PER_SECOND
         previousPoseTimeNs = 0;
 
         previousLimitedAngle = 0.0;
-        targetWasReachable = true;
+        previousRequestedPosition = Double.NaN;
         wrapping = false;
         pinpoint.setPosition(new Pose2D(
                 DistanceUnit.INCH,
@@ -176,7 +167,7 @@ TRIM_DEGREES_PER_SECOND
                 START_HEADING
         ));
 
-        double requestedAngle = calculateChassisAimAngle(x, y, START_HEADING);
+        double requestedAngle = calculateChassisAimAngle(x, y, START_HEADING, 0.0, 0.0);
         sendServo(Range.clip(limitedAngleToServoPosition(requestedAngle),
 0.0, 1.0));
     }
@@ -223,30 +214,19 @@ lastPinpointInterruption);
         }
 
         long nowNs = System.nanoTime();
-        double aimX = robotX;
-        double aimY = robotY;
+        double velocityX = pinpoint.getVelX(DistanceUnit.INCH);
+        double velocityY = pinpoint.getVelY(DistanceUnit.INCH);
         double aimHeading = robotHeading;
 
         if (previousPoseTimeNs != 0) {
             double dt = (nowNs - previousPoseTimeNs) * 1e-9;
 
             if (dt > 0.0 && dt <= MAX_SAMPLE_GAP_SECONDS) {
-                double translationScale = TRANSLATION_LEAD_SECONDS / dt;
                 double rotationScale = ROTATION_LEAD_SECONDS / dt;
                 double headingChange = AngleUnit.normalizeDegrees(
                         robotHeading - previousRobotHeading
                 );
 
-                aimX += Range.clip(
-                        (robotX - previousRobotX) * translationScale,
-                        -MAX_POSITION_LEAD_INCHES,
-                        MAX_POSITION_LEAD_INCHES
-                );
-                aimY += Range.clip(
-                        (robotY - previousRobotY) * translationScale,
-                        -MAX_POSITION_LEAD_INCHES,
-                        MAX_POSITION_LEAD_INCHES
-                );
                 aimHeading += Range.clip(
                         headingChange * rotationScale,
                         -MAX_HEADING_LEAD_DEGREES,
@@ -258,41 +238,31 @@ lastPinpointInterruption);
         double commandSeconds = previousPoseTimeNs == 0 ? 0.02
                 : Math.min((nowNs - previousPoseTimeNs) * 1e-9, 0.05);
         previousPoseTimeNs = nowNs;
-        previousRobotX = robotX;
-        previousRobotY = robotY;
         previousRobotHeading = robotHeading;
 
-        double requestedAngle = calculateChassisAimAngle(aimX, aimY,
-aimHeading);
+        double requestedAngle = calculateChassisAimAngle(robotX, robotY, aimHeading, velocityX, velocityY);
         double requestedPosition = limitedAngleToServoPosition(requestedAngle);
 
-        boolean withinChassisLimits = requestedAngle >= MIN_CHASSIS_ANGLE
-                && requestedAngle <= MAX_CHASSIS_ANGLE;
-        boolean withinServoLimits = requestedPosition >= 0.0
-                && requestedPosition <= 1.0;
-
-        boolean targetReachable = withinChassisLimits && withinServoLimits;
-        double servoPosition = Range.clip(requestedPosition, 0.0, 1.0);
+        double servoPosition = requestedPosition;
 
         if (lastServoPosition >= 0.0) {
-            double error = servoPosition - lastServoPosition;
-            if ((!targetReachable || !targetWasReachable) &&
-Math.abs(error) > 0.30) {
+            if (Math.abs(requestedPosition - previousRequestedPosition) > 0.5) {
                 wrapping = true;
             }
             if (wrapping) {
-                double maxStep = 2.5 * commandSeconds;
-                servoPosition = lastServoPosition + Range.clip(error,
--maxStep, maxStep);
+                double error = requestedPosition - lastServoPosition;
+                double maxStep = WRAP_SERVO_UNITS_PER_SECOND * commandSeconds;
+                servoPosition = lastServoPosition + Range.clip(error, -maxStep, maxStep);
                 wrapping = Math.abs(error) > maxStep;
             }
         }
         sendServo(servoPosition);
-        targetWasReachable = targetReachable;
+        previousRequestedPosition = requestedPosition;
 
-        telemetry.addData("Aim State", wrapping ? (targetReachable ?
-"REACQUIRING" : "WRAPPING")
-                : (targetReachable ? "TRACKING" : "AT LIMIT"));
+        telemetry.addData("Aim State", wrapping ? "WRAPPING" : "TRACKING");
+        telemetry.addData("Pinpoint velocity X / Y", "%.1f / %.1f in/s", velocityX, velocityY);
+        telemetry.addData("Startup aim", "%.3f", startupPosition);
+        telemetry.addData("Servo target", "%.3f", requestedPosition);
         telemetry.addData("Pinpoint X / Y", "%.2f / %.2f", robotX, robotY);
         telemetry.addData("Robot Heading", "%.1f", robotHeading);
         telemetry.addData(
@@ -304,38 +274,19 @@ Math.abs(error) > 0.30) {
         telemetry.addData("Limited Chassis Aim", "%.1f deg",
 previousLimitedAngle);
         telemetry.addData("Servo Position", "%.3f", lastServoPosition);
-        telemetry.addData("Target Reachable", withinChassisLimits &&
-withinServoLimits);
-
-        if (!withinChassisLimits) {
-            telemetry.addLine("CHASSIS ANGLE LIMIT");
-        }
-        if (!withinServoLimits) {
-            telemetry.addLine("SERVO COMMAND LIMIT");
-        }
     }
 
     public void stop() {
         previousPoseTimeNs = 0;
     }
 
-    private double calculateChassisAimAngle(double x, double y, double
-heading) {
-        double bearingAtStart = calculateFieldBearing(START_X,
-START_Y, heading);
-        double bearingAtRobot = calculateFieldBearing(x, y, heading);
-
-        double turnCorrection = bearingAtStart - heading - START_AIM_ANGLE;
-        double translationCorrection = AngleUnit.normalizeDegrees(
-                bearingAtStart - bearingAtRobot
-        );
-
-        return AngleUnit.normalizeDegrees(
-                (startupPosition - FORWARD_SERVO_POSITION) *
-DEGREES_PER_SERVO_TRAVEL
-                        + turnCorrection + translationCorrection +
-aimTrimDegrees
-        );
+    private double calculateChassisAimAngle(double x, double y, double heading,
+                                            double velocityX, double velocityY) {
+        double startupClockwiseAngle =
+                (FORWARD_SERVO_POSITION - startupPosition) * DEGREES_PER_SERVO_TRAVEL;
+        double initialBearing = calculateFieldBearing(START_X, START_Y, START_HEADING);
+        return AngleUnit.normalizeDegrees(startupClockwiseAngle + heading
+                - calculateFieldBearing(x, y, heading, velocityX, velocityY) + initialBearing + aimTrimDegrees);
     }
 
     private double limitedAngleToServoPosition(double requestedAngle) {
@@ -361,6 +312,11 @@ DEGREES_PER_SERVO_TRAVEL);
     }
 
     private double calculateFieldBearing(double x, double y, double heading) {
+        return calculateFieldBearing(x, y, heading, 0.0, 0.0);
+    }
+
+    private double calculateFieldBearing(double x, double y, double heading,
+                                         double velocityX, double velocityY) {
         double headingRad = Math.toRadians(heading);
         double cosHeading = Math.cos(headingRad);
         double sinHeading = Math.sin(headingRad);
@@ -370,7 +326,20 @@ DEGREES_PER_SERVO_TRAVEL);
         double pivotY = y + TURRET_OFFSET_X * sinHeading
                 + TURRET_OFFSET_Y * cosHeading;
 
-        return Math.toDegrees(Math.atan2(TARGET_Y - pivotY, TARGET_X - pivotX));
+        double dx = TARGET_X - pivotX;
+        double dy = TARGET_Y - pivotY;
+        return Math.toDegrees(Math.atan2(dy, dx)) + translationBearingLead(dx, dy, velocityX, velocityY);
+    }
+
+    private static double translationBearingLead(double dx, double dy, double vx, double vy) {
+        double distanceSquared = dx * dx + dy * dy;
+        if (distanceSquared < 9.0 || !Double.isFinite(vx) || !Double.isFinite(vy)) {
+            return 0.0;
+        }
+        // Only velocity perpendicular to the sightline changes its angle.
+        double radiansPerSecond = (dy * vx - dx * vy) / distanceSquared;
+        double predictedDegrees = Math.toDegrees(radiansPerSecond * TRANSLATION_LEAD_SECONDS);
+        return Range.clip(predictedDegrees, -MAX_TRANSLATION_LEAD_DEGREES, MAX_TRANSLATION_LEAD_DEGREES);
     }
 
     private void sendServo(double position) {

@@ -35,6 +35,8 @@ public class MainTeleOp11_20 extends LinearOpMode {
         boolean previousY = false;
         boolean previousRB = false;
 
+        boolean previousDpadUp = false;
+        long previousTrimTimeNs = System.nanoTime();
         boolean previousDpadDown = false;
         boolean previousDpadRight = false;
 
@@ -45,12 +47,24 @@ public class MainTeleOp11_20 extends LinearOpMode {
 
         telemetry.addLine("BioBuzz TeleOp Initialized");
         telemetry.addLine("Stopper: CLOSED");
-        telemetry.addLine("Turret Auto Aim: READY");
+        telemetry.addLine("Gamepad 1 D-Pad UP: Toggle turret auto aim");
+        telemetry.addLine("Gamepad 2 right stick: Trim turret aim");
         telemetry.addLine("Gamepad 1 D-Pad DOWN: Reset to (0, 0)");
-        telemetry.addLine("Gamepad 1 D-Pad RIGHT: Reset to (72, 0)");
+        telemetry.addLine("Gamepad 1 D-Pad RIGHT: Reset to (0, 72)");
         telemetry.update();
 
+        while (opModeInInit()) {
+            long nowNs = System.nanoTime();
+            double elapsed = Math.min((nowNs - previousTrimTimeNs) * 1e-9, 0.05);
+            previousTrimTimeNs = nowNs;
+            turret.adjustStartupAim(gamepad2.right_stick_x, elapsed, telemetry);
+            telemetry.addLine("GP2 right stick aligns to goal. START saves alignment.");
+            telemetry.update();
+            idle();
+        }
+
         waitForStart();
+        if (isStopRequested()) return;
         turret.start();
 
         try {
@@ -80,15 +94,25 @@ public class MainTeleOp11_20 extends LinearOpMode {
                     reverseEverything = !reverseEverything;
                 }
 
-                // Gamepad 1 D-pad DOWN: Reset to field origin (0, 0)
-                if (gamepad1.dpad_down && !previousDpadDown) {
-                    turret.resetPosition(0.0, 0.0);
+                if (gamepad1.dpad_up && !previousDpadUp) {
+                    turret.setEnabled(!turret.isEnabled());
                 }
 
-                // Gamepad 1 D-pad RIGHT: Reset to (72, 0)
-                else if (gamepad1.dpad_right && !previousDpadRight) {
-                    turret.resetPosition(72.0, 0.0);
+                long nowNs = System.nanoTime();
+                double trimSeconds = Math.min((nowNs - previousTrimTimeNs) * 1e-9, 0.05);
+                previousTrimTimeNs = nowNs;
+
+                if (turret.isEnabled()) {
+                    if (gamepad1.dpad_down && !previousDpadDown) {
+                        turret.resetPosition(0.0, 0.0);
+                    } else if (gamepad1.dpad_right && !previousDpadRight) {
+                        turret.resetPosition(0.0, 72.0);
+                    }
+
+                    turret.adjustAimTrim(gamepad2.right_stick_x, trimSeconds);
                 }
+
+                previousDpadUp = gamepad1.dpad_up;
 
                 if (gamepad2.right_bumper && !previousRB) {
                     brakeEngaged = !brakeEngaged;
