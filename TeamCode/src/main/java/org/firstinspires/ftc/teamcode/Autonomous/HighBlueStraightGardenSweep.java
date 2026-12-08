@@ -22,22 +22,22 @@ import org.firstinspires.ftc.teamcode.pedroPathing.BioBuzzConstants;
 public class HighBlueStraightGardenSweep extends OpMode {
     private static final double AUTO_LIMIT_SECONDS = 30.0;
     private static final double PARK_DEADLINE_SECONDS = 27.0;
-    private static final double SWEEP_POWER = 0.40;
+    private static final double SWEEP_POWER = 0.42;
     private static final double CROSSING_POWER = 1.0;
-    private static final double LOW_SCORE_APPROACH_POWER = 0.55;
+    private static final double LOW_SCORE_APPROACH_POWER = 0.57;
     private static final double LOW_SCORE_SLOWDOWN_INCHES = 14.0;
     private static final double LOW_SCORE_SETTLE_TIMEOUT_MS = 850;
     private static final double END_TIMEOUT_MS = 500;
     private static final double OPENING_SPINUP_SECONDS = 4.5;
     private static final double GARDEN_HOLD_SECONDS = 1.0;
     private static final double LOW_SIDE_TURRET_POSITION = 0.52;
-    private static final double HIGH_SIDE_TURRET_POSITION = 0.60;
+    private static final double HIGH_SIDE_TURRET_POSITION = 0.98;
     private static final double SECOND_SHOT_POSITION_TOLERANCE_INCHES = 3.0;
     private static final double SECOND_SHOT_HEADING_TOLERANCE_DEGREES = 4.0;
     private static final double SECOND_SHOT_SETTLE_SECONDS = 0.20;
     private static final double SECOND_SHOT_TIMEOUT_SECONDS = 2.5;
-    private static final double FEED_SECONDS = 1.5;
-    private static final double FOLLOW_THROUGH_SECONDS = 1.5;
+    private static final double FEED_SECONDS = 1.;
+    private static final double FOLLOW_THROUGH_SECONDS = 2;
 
     private final Pose start = new Pose(106.66408726723328, 131.00771577421918, 0);
     private final Pose gardenExit = new Pose(131.152524817945, 131.0077157742192, 0);
@@ -68,6 +68,7 @@ public class HighBlueStraightGardenSweep extends OpMode {
         robot = new RoboInit(hardwareMap);
         intake = new IntakeSubsystemV2(robot, hardwareMap);
         outtake = new ShooterTurretSubsystemV2(robot);
+        outtake.flowerServoDown();
         robot.outtake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         outtake.setBrake(false);
         stopMechanisms();

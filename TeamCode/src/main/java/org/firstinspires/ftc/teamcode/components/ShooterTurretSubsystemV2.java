@@ -16,8 +16,8 @@ public class ShooterTurretSubsystemV2 {
     private static final double BRAKE_ON = 0.001;
     private static final double BRAKE_OFF = 0.51;
 
-    private static final double FLOWER_SERVO_DOWN = .88;
-    private static final double FLOWER_SERVO_UP = 0.52;
+    private static final double FLOWER_SERVO_DOWN = RoboInit.FLOWER_BAR_DOWN;
+    private static final double FLOWER_SERVO_UP = 0.50;
 
     private static final double STOPPER_CLOSED = 0.2;
     private static final double STOPPER_OPEN = 0.61;

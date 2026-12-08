@@ -24,6 +24,7 @@ public class HighBlueTwoAndHalfTipPaths extends OpMode {
         RoboInit robot = new RoboInit(hardwareMap);
         intake = new IntakeSubsystemV2(robot, hardwareMap);
         outtake = new ShooterTurretSubsystemV2(robot);
+        outtake.flowerServoDown();
         stopMechanisms();
     }
 
