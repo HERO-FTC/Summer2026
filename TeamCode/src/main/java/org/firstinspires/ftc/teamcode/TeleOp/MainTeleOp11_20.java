@@ -33,6 +33,8 @@ public class MainTeleOp11_20 extends LinearOpMode {
         boolean previousX = false;
         boolean previousY = false;
         boolean previousRB = false;
+        boolean previousSpeedUp = false;
+        boolean previousSpeedDown = false;
 
         boolean previousDpadUp = false;
         long previousTrimTimeNs = System.nanoTime();
@@ -146,6 +148,14 @@ public class MainTeleOp11_20 extends LinearOpMode {
                 double intakePower = intakeRunning ? (intakeReversed ? -1.0 : 1.0) : 0.0;
                 intake.run(intakePower);
 
+                boolean speedUp = gamepad1.right_bumper;
+                boolean speedDown = gamepad1.left_bumper;
+                int step = (speedUp && !previousSpeedUp ? 1 : 0)
+                        - (speedDown && !previousSpeedDown ? 1 : 0);
+                shooter.adjustSpeed(step);
+                previousSpeedUp = speedUp;
+                previousSpeedDown = speedDown;
+
                 if (outtakeRunning) {
                     shooter.startFlywheel();
                 } else {
@@ -171,6 +181,7 @@ public class MainTeleOp11_20 extends LinearOpMode {
                 telemetry.addData("Flower Bar", flowerDown ? "DOWN" : "UP");
                 telemetry.addData("Intake 1 RPM", "%.1f", intake.getRPM());
                 telemetry.addData("Intake 2 RPM", "%.1f", intake.getRPM2());
+                telemetry.addData("Selected outtake speed", "%.1f", shooter.getSpeedFraction());
                 telemetry.addData("Outtake RPM", "%.1f", shooter.getOuttakeRPM());
 
                 telemetry.update();

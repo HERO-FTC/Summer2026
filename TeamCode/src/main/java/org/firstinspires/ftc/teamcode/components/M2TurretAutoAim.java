@@ -35,6 +35,7 @@ public class M2TurretAutoAim {
 
     // Lower commands move right. The startup aim and chassis forward are separate.
     private static final double FORWARD_SERVO_POSITION = 1.0;
+    private static final double FRONT_LOCK_SERVO_POSITION = 0.620; //Just locks the turret forward with powr
     private static final double MIN_CHASSIS_ANGLE = -DEGREES_PER_SERVO_TRAVEL;
     private static final double MAX_CHASSIS_ANGLE = 0.0;
 
@@ -126,8 +127,12 @@ public class M2TurretAutoAim {
         wrapping = false;
 
         if (!enabled) {
-            turretServo.setPwmDisable();
-            lastServoPosition = -1.0;
+            sendServo(FRONT_LOCK_SERVO_POSITION);
+            turretServo.setPwmEnable();
+
+            // Previous D-pad behavior:
+            // turretServo.setPwmDisable();
+            // lastServoPosition = -1.0;
         }
     }
 
@@ -177,7 +182,8 @@ public class M2TurretAutoAim {
 
     public void update(Telemetry telemetry) {
         telemetry.addLine(TEST_LABEL);
-        telemetry.addData("Turret Auto Aim", enabled ? "ON" : "OFF");
+        telemetry.addData("Turret Auto Aim", enabled ? "ON" : "LOCKED FORWARD");
+        // telemetry.addData("Turret Auto Aim", enabled ? "ON" : "OFF");
         telemetry.addData("Turret Trim (right positive)", "%+.1f deg", -aimTrimDegrees);
 
         if (!enabled) {
