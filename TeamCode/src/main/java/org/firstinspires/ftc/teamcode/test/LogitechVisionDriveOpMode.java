@@ -33,7 +33,7 @@ public class LogitechVisionDriveOpMode extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        RoboInit.getFlowerBar(hardwareMap).setPosition(RoboInit.FLOWER_BAR_DOWN);
+        RoboInit.getFlowerBar(hardwareMap).setPosition(RoboInit.FLOWER_BAR_UP);
 
         // Initialize motors directly
         frontLeft = hardwareMap.get(DcMotor.class, "frontLeft");

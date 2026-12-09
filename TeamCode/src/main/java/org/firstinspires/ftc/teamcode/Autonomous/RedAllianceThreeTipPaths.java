@@ -32,7 +32,7 @@ public class RedAllianceThreeTipPaths extends OpMode {
 
     @Override
     public void init() {
-        RoboInit.getFlowerBar(hardwareMap).setPosition(RoboInit.FLOWER_BAR_DOWN);
+        RoboInit.getFlowerBar(hardwareMap).setPosition(RoboInit.FLOWER_BAR_UP);
         follower = Constants.createFollower(hardwareMap);
         follower.setStartingPose(start);
 
