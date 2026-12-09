@@ -18,6 +18,7 @@ import org.firstinspires.ftc.teamcode.pedroPathing.BioBuzzConstants;
 @Autonomous(name = "2 Tip Blue", group = "Pedro Pathing")
 public class highBLue2TIp extends OpMode {
     private static final double AUTO_LIMIT_SECONDS = 30.0;
+    private static final double TURRET_ZERO_POSITION = 0.95;
     private static final double SWEEP_POWER = 0.42;
     private static final double CROSSING_POWER = 1.0;
     private static final double LOW_SCORE_APPROACH_POWER = 0.57;
@@ -36,7 +37,7 @@ public class highBLue2TIp extends OpMode {
     private static final double FEED_SECONDS = 1.0;
     private static final double FOLLOW_THROUGH_SECONDS = 2.0;
 
-    private final Pose pose1 = new Pose(106.66408726723328, 131.00771577421918, 0.0);
+    private final Pose pose1 = new Pose(120.66408726723328, 131.00771577421918, 0.0);
     private final Pose pose2 = new Pose(131.152524817945, pose1.getY(), pose1.getHeading());
     private final Pose pose3 = new Pose(
             119.80729624114763,
@@ -71,7 +72,7 @@ public class highBLue2TIp extends OpMode {
         intake = new IntakeSubsystemV2(robot, hardwareMap);
         outtake = new ShooterTurretSubsystemV2(robot);
         robot.flowerBar.setPosition(FLOWER_UP_POSITION);
-        robot.turret.setPosition(0.92);
+        robot.turret.setPosition(TURRET_ZERO_POSITION);
         robot.outtake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         outtake.setBrake(false);
         stopMechanisms();
@@ -112,7 +113,6 @@ public class highBLue2TIp extends OpMode {
     @Override
     public void start() {
         autoTimer.reset();
-        intake.run(1.0);
         intake.updateIntake2(false, 1.0);
         phase = Phase.OPENING_SPINUP;
         outtake.startFlywheel();
@@ -141,6 +141,7 @@ public class highBLue2TIp extends OpMode {
         }
 
         if (phase == Phase.OPENING_SPINUP && flywheelReady()) {
+            intake.run(1.0);
             beginFeed(Phase.OPENING_FEED);
         } else if (phase == Phase.OPENING_FEED && shotTimer.seconds() >= FEED_SECONDS) {
             beginFollowThrough();
