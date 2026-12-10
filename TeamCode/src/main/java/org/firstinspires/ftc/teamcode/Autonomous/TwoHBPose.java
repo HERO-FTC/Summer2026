@@ -17,7 +17,7 @@ import org.firstinspires.ftc.teamcode.config.RoboInit;
 import org.firstinspires.ftc.teamcode.pedroPathing.BioBuzzConstants;
 
 @Autonomous(name = "2HR - Pose 3 Shot", group = "Pedro Pathing")
-public class HighRed2Tip extends OpMode {
+public class TwoHBPose extends OpMode {
     private static final double AUTO_LIMIT_SECONDS = 30.0;
     private static final double TURRET_POSITION = 0.95;
     private static final double POSE_3_TURRET_POSITION = 0.89;

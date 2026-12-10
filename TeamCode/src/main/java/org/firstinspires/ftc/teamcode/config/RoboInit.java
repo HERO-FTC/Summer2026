@@ -21,7 +21,7 @@ public class RoboInit {
     public CRServo kicker;
     public Servo turret;
 
-    public static final double FLOWER_BAR_UP = 0.90;
+    public static final double FLOWER_BAR_UP = 1;
     public Servo flowerBar;
     public Servo gate;
 

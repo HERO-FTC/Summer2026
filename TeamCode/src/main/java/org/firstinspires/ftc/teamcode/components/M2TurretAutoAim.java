@@ -135,8 +135,9 @@ public class M2TurretAutoAim {
         wrapping = false;
         previousLimitedAngle = Range.clip(angleDegrees, MIN_CHASSIS_ANGLE, MAX_CHASSIS_ANGLE);
         double position = FRONT_LOCK_SERVO_POSITION + previousLimitedAngle / DEGREES_PER_SERVO_TRAVEL;
-        sendServo(Range.clip(position, 0.0, 1.0));
         turretServo.setPwmEnable();
+        lastServoPosition = Range.clip(position, 0.0, 1.0);
+        turretServo.setPosition(lastServoPosition);
     }
 
     public void adjustAimTrim(double stickX, double elapsedSeconds) {
@@ -186,7 +187,8 @@ public class M2TurretAutoAim {
         telemetry.addLine(TEST_LABEL);
         telemetry.addData("Turret Auto Aim", enabled ? "ON" : "LOCKED");
         if (!enabled) {
-            telemetry.addData("Turret Lock Angle (left positive)", "%+.0f deg", previousLimitedAngle);
+            telemetry.addData("Turret Lock Angle (left positive)", "%+.1f deg", previousLimitedAngle);
+            telemetry.addData("Turret Servo Command", "%.3f", lastServoPosition);
         }
         // telemetry.addData("Turret Auto Aim", enabled ? "ON" : "OFF");
         telemetry.addData("Turret Trim (right positive)", "%+.1f deg", -aimTrimDegrees);
