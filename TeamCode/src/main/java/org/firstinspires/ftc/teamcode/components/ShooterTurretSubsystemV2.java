@@ -58,7 +58,11 @@ public class ShooterTurretSubsystemV2 {
     }
 
     public void startFlywheel() {
-        outtake.setVelocity(getTargetRPM() * 28 / 60.0);
+        startFlywheel(getTargetRPM());
+    }
+
+    public void startFlywheel(double targetRPM) {
+        outtake.setVelocity(targetRPM * 28 / 60.0);
     }
 
     public void stopFlywheel() {
