@@ -34,7 +34,7 @@ public class M2TurretAutoAim {
     private static final double DEGREES_PER_SERVO_TRAVEL = 355.0; // Estimated mounted travel; previously 360.0.
 
     // Lower commands move right. The startup aim and chassis forward are separate.
-    private static final double FORWARD_SERVO_POSITION = 0.620;
+    private static final double FORWARD_SERVO_POSITION = 0.320;
     private static final double FRONT_LOCK_SERVO_POSITION = FORWARD_SERVO_POSITION; //Just locks the turret forward with powr
     private static final double MIN_CHASSIS_ANGLE = -FORWARD_SERVO_POSITION * DEGREES_PER_SERVO_TRAVEL;
     private static final double MAX_CHASSIS_ANGLE = MIN_CHASSIS_ANGLE + DEGREES_PER_SERVO_TRAVEL;
@@ -118,20 +118,25 @@ public class M2TurretAutoAim {
         if (this.enabled == enabled) {
             return;
         }
-
-        this.enabled = enabled;
+        if (!enabled) {
+            lockToChassisAngle(0.0);
+            return;
+        }
+        this.enabled = true;
         previousPoseTimeNs = 0;
         previousLimitedAngle = (lastServoPosition - FORWARD_SERVO_POSITION) * DEGREES_PER_SERVO_TRAVEL;
         wrapping = false;
+    }
 
-        if (!enabled) {
-            sendServo(FRONT_LOCK_SERVO_POSITION);
-            turretServo.setPwmEnable();
-
-            // Previous D-pad behavior:
-            // turretServo.setPwmDisable();
-            // lastServoPosition = -1.0;
-        }
+    // Positive chassis angles point left.
+    public void lockToChassisAngle(double angleDegrees) {
+        enabled = false;
+        previousPoseTimeNs = 0;
+        wrapping = false;
+        previousLimitedAngle = Range.clip(angleDegrees, MIN_CHASSIS_ANGLE, MAX_CHASSIS_ANGLE);
+        double position = FRONT_LOCK_SERVO_POSITION + previousLimitedAngle / DEGREES_PER_SERVO_TRAVEL;
+        sendServo(Range.clip(position, 0.0, 1.0));
+        turretServo.setPwmEnable();
     }
 
     public void adjustAimTrim(double stickX, double elapsedSeconds) {
@@ -179,7 +184,10 @@ public class M2TurretAutoAim {
 
     public void update(Telemetry telemetry) {
         telemetry.addLine(TEST_LABEL);
-        telemetry.addData("Turret Auto Aim", enabled ? "ON" : "LOCKED FORWARD");
+        telemetry.addData("Turret Auto Aim", enabled ? "ON" : "LOCKED");
+        if (!enabled) {
+            telemetry.addData("Turret Lock Angle (left positive)", "%+.0f deg", previousLimitedAngle);
+        }
         // telemetry.addData("Turret Auto Aim", enabled ? "ON" : "OFF");
         telemetry.addData("Turret Trim (right positive)", "%+.1f deg", -aimTrimDegrees);
 

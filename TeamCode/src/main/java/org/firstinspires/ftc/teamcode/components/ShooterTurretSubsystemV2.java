@@ -16,8 +16,8 @@ public class ShooterTurretSubsystemV2 {
     private static final double BRAKE_ON = 0.001;
     private static final double BRAKE_OFF = 0.51;
 
-    private static final double FLOWER_SERVO_DOWN = RoboInit.FLOWER_BAR_DOWN;
-    private static final double FLOWER_SERVO_UP = 0.50;
+    public static final double FLOWER_BAR_DOWN = 0.12;
+    public static final double FLOWER_SERVO_UP = RoboInit.FLOWER_BAR_UP;
 
     private static final double STOPPER_CLOSED = 0.2;
     private static final double STOPPER_OPEN = 0.61;
@@ -46,7 +46,7 @@ public class ShooterTurretSubsystemV2 {
     }
 
     public void flowerServoDown() {
-        flowerBar.setPosition(FLOWER_SERVO_DOWN);
+        flowerBar.setPosition(FLOWER_BAR_DOWN);
     }
 
     public void adjustSpeed(int step) {
