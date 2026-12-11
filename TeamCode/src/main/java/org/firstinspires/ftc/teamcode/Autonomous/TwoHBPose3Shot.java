@@ -20,14 +20,14 @@ import org.firstinspires.ftc.teamcode.pedroPathing.BioBuzzConstants;
 public class TwoHBPose3Shot extends OpMode {
     private static final double AUTO_LIMIT_SECONDS = 30.0;
     private static final double TURRET_POSITION = 0.95;
-    private static final double POSE_3_TURRET_POSITION = 0.89;
-    private static final double POSE_3_OUTTAKE_SCALE = 0.98;
+    private static final double POSE_3_TURRET_POSITION = 0.91;
+    private static final double POSE_3_OUTTAKE_SCALE = 0.93;
     private static final double FLOWER_BAR_UP = 0.12;
     private static final double SPINUP_TIMEOUT_SECONDS = 4.5;
     private static final double FEED_SECONDS = 1.0;
     private static final double GARDEN_HOLD_SECONDS = 1.5;
     private static final double SWEEP_POWER = 0.90;
-    private static final double CROSSING_POWER = 0.70;
+    private static final double CROSSING_POWER = 0.77; //.75
     private static final double POSE_3_APPROACH_POWER = CROSSING_POWER * 0.85;
     private static final double POSE_3_SLOWDOWN_INCHES = 14.0;
     private static final double TURN_START_PROGRESS = 0.15;
@@ -36,11 +36,15 @@ public class TwoHBPose3Shot extends OpMode {
     private static final double HEADING_TOLERANCE_DEGREES = 4.0;
     private static final double SETTLE_SECONDS = 0.20;
     private static final double SECOND_SHOT_TIMEOUT_SECONDS = 2.5;
+    private static final double WALL_APPROACH_X = 160.5;
+    private static final double WALL_APPROACH_POWER = 0.35;
+    private static final double WALL_APPROACH_TIMEOUT_SECONDS = 2.5;
 
     // Drive legs from the attached 2HB.pp.
     private final Pose start = new Pose(120.66408726723328, 131.00771577421918, Math.toRadians(0.0));
     private final Pose gardenEnd = new Pose(132.875, 131.00771577421918, Math.toRadians(0.0));
     private final Pose end = new Pose(121.0, 22.710419652831556, Math.toRadians(270.0));
+    private final Pose pose4 = new Pose(WALL_APPROACH_X, end.getY(), end.getHeading());
 
     private final ElapsedTime autoTimer = new ElapsedTime();
     private final ElapsedTime phaseTimer = new ElapsedTime();
@@ -52,6 +56,7 @@ public class TwoHBPose3Shot extends OpMode {
     private double shotTargetRPM;
     private PathChain sweep;
     private PathChain crossing;
+    private PathChain wallApproach;
     private Phase phase = Phase.READY;
 
     @Override
@@ -78,6 +83,11 @@ public class TwoHBPose3Shot extends OpMode {
                 .setLinearHeadingInterpolation(gardenEnd.getHeading(), end.getHeading(),
                         TURN_END_PROGRESS, TURN_START_PROGRESS)
                 .setTimeoutConstraint(850.0)
+                .build();
+        wallApproach = follower.pathBuilder()
+                .addPath(new BezierLine(end, pose4))
+                .setConstantHeadingInterpolation(end.getHeading())
+                .setTimeoutConstraint(500.0)
                 .build();
     }
 
@@ -184,7 +194,17 @@ public class TwoHBPose3Shot extends OpMode {
                 break;
             case POSE_3_FEED:
                 if (phaseTimer.seconds() >= FEED_SECONDS) {
+                    stopMechanisms();
+                    phaseTimer.reset();
+                    follower.followPath(wallApproach, WALL_APPROACH_POWER, false);
+                    phase = Phase.WALL_APPROACH;
+                }
+                break;
+            case WALL_APPROACH:
+                if (!follower.isBusy()) {
                     finish(Phase.FINISHED);
+                } else if (phaseTimer.seconds() >= WALL_APPROACH_TIMEOUT_SECONDS) {
+                    finish(Phase.TIMED_OUT);
                 }
                 break;
             default:
@@ -247,6 +267,6 @@ public class TwoHBPose3Shot extends OpMode {
 
     private enum Phase {
         READY, SPINUP, PRELOAD_FEED, SWEEPING, GARDEN_HOLD, CROSSING,
-        SETTLING_AT_POSE_3, POSE_3_FEED, POSE_3_NOT_SETTLED, FINISHED, TIMED_OUT
+        SETTLING_AT_POSE_3, POSE_3_FEED, WALL_APPROACH, POSE_3_NOT_SETTLED, FINISHED, TIMED_OUT
     }
 }

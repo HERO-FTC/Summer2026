@@ -23,9 +23,14 @@ public class ShooterTurretSubsystemV2 {
     private static final double STOPPER_OPEN = 0.61;
 
     private static final double MAX_RPM = 6000.0;
-    private int speedTenths = 5;
+    private int speedPercent;
 
     public ShooterTurretSubsystemV2(RoboInit robot) {
+        this(robot, 50);
+    }
+
+    public ShooterTurretSubsystemV2(RoboInit robot, int initialSpeedPercent) {
+        setSpeedPercent(initialSpeedPercent);
 
         outtake = robot.outtake;
         brake = robot.brake;
@@ -49,12 +54,16 @@ public class ShooterTurretSubsystemV2 {
         flowerBar.setPosition(FLOWER_BAR_DOWN);
     }
 
-    public void adjustSpeed(int step) {
-        speedTenths = Math.max(0, Math.min(10, speedTenths + step));
+    public void adjustSpeedPercent(int deltaPercent) {
+        setSpeedPercent(speedPercent + deltaPercent);
+    }
+
+    public void setSpeedPercent(int percent) {
+        speedPercent = Math.max(0, Math.min(100, percent));
     }
 
     public double getSpeedFraction() {
-        return speedTenths / 10.0;
+        return speedPercent / 100.0;
     }
 
     public void startFlywheel() {
