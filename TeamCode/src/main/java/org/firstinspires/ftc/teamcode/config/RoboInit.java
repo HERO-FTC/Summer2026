@@ -20,6 +20,8 @@ public class RoboInit {
     public Servo brake;
     public CRServo kicker;
     public Servo turret;
+
+    public static final double FLOWER_BAR_UP = 1;
     public Servo flowerBar;
     public Servo gate;
 
@@ -38,6 +40,11 @@ public class RoboInit {
        // kicker = hardwareMap.get(CRServo.class, "kick");
         turret = hardwareMap.get(Servo.class, "turretAim");
         gate = hardwareMap.get(Servo.class, "gate");
-        flowerBar = hardwareMap.get(Servo.class, "flower");
+        flowerBar = getFlowerBar(hardwareMap);
+    }
+
+    public static Servo getFlowerBar(HardwareMap hardwareMap) {
+        Servo servo = hardwareMap.tryGet(Servo.class, "flowerBar");
+        return servo != null ? servo : hardwareMap.get(Servo.class, "flower");
     }
 }

@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.Autonomous;
 
+import org.firstinspires.ftc.teamcode.config.RoboInit;
+
 import com.pedropathing.follower.Follower;
 import com.pedropathing.geometry.BezierCurve;
 import com.pedropathing.geometry.BezierLine;
@@ -30,6 +32,7 @@ public class RedAllianceThreeTipPaths extends OpMode {
 
     @Override
     public void init() {
+        RoboInit.getFlowerBar(hardwareMap).setPosition(RoboInit.FLOWER_BAR_UP);
         follower = Constants.createFollower(hardwareMap);
         follower.setStartingPose(start);
 

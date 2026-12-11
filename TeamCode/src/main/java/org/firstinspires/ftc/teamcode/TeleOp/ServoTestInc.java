@@ -10,11 +10,11 @@ public class ServoTestInc extends LinearOpMode {
 
     private Servo servo;
 
-    private double position = 0.5;
-    private double minPosition = 0.47;
-    private double maxPosition = 0.51;
+    private double position = 0.5;//up pos
+    private double minPosition = 0.12;//down/engaged
+    private double maxPosition = 0.50;
 
-    private final double step = 0.05;
+    private final double step = 0.01;
 
     @Override
     public void runOpMode() {

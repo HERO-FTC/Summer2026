@@ -16,15 +16,21 @@ public class ShooterTurretSubsystemV2 {
     private static final double BRAKE_ON = 0.001;
     private static final double BRAKE_OFF = 0.51;
 
-    private static final double FLOWER_SERVO_DOWN = 0.6;
-    private static final double FLOWER_SERVO_UP = 0.6;
+    public static final double FLOWER_BAR_DOWN = 0.12;
+    public static final double FLOWER_SERVO_UP = RoboInit.FLOWER_BAR_UP;
 
     private static final double STOPPER_CLOSED = 0.2;
     private static final double STOPPER_OPEN = 0.61;
 
-    private static final double TARGET_RPM = 6000 * 0.455;
+    private static final double MAX_RPM = 6000.0;
+    private int speedPercent;
 
     public ShooterTurretSubsystemV2(RoboInit robot) {
+        this(robot, 50);
+    }
+
+    public ShooterTurretSubsystemV2(RoboInit robot, int initialSpeedPercent) {
+        setSpeedPercent(initialSpeedPercent);
 
         outtake = robot.outtake;
         brake = robot.brake;
@@ -41,17 +47,31 @@ public class ShooterTurretSubsystemV2 {
     }
 
     public void flowerServoUp() {
-        // Disabled temporarily.
-        // flowerBar.setPosition(FLOWER_SERVO_UP);
+        flowerBar.setPosition(FLOWER_SERVO_UP);
     }
 
     public void flowerServoDown() {
-        // Disabled temporarily.
-        // flowerBar.setPosition(FLOWER_SERVO_DOWN);
+        flowerBar.setPosition(FLOWER_BAR_DOWN);
+    }
+
+    public void adjustSpeedPercent(int deltaPercent) {
+        setSpeedPercent(speedPercent + deltaPercent);
+    }
+
+    public void setSpeedPercent(int percent) {
+        speedPercent = Math.max(0, Math.min(100, percent));
+    }
+
+    public double getSpeedFraction() {
+        return speedPercent / 100.0;
     }
 
     public void startFlywheel() {
-        outtake.setVelocity(TARGET_RPM * 28 / 60.0);
+        startFlywheel(getTargetRPM());
+    }
+
+    public void startFlywheel(double targetRPM) {
+        outtake.setVelocity(targetRPM * 28 / 60.0);
     }
 
     public void stopFlywheel() {
@@ -74,7 +94,7 @@ public class ShooterTurretSubsystemV2 {
     }
 
     public double getTargetRPM() {
-        return TARGET_RPM;
+        return MAX_RPM * getSpeedFraction();
     }
 
     public double getOuttakeRPM() {

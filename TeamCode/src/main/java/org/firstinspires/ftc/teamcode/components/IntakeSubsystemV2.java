@@ -13,8 +13,7 @@ public class IntakeSubsystemV2 {
 
 
     private static final double TARGET_RPM = 435.0 * 0.99;
-    private static final double INTAKE_2_FEED_POWER = -1.0;
-    private static final double INTAKE_2_COLLECT_POWER = -0.40;
+    private static final double INTAKE_2_COLLECT_FRACTION = 0.40;
 
     private final double ticksPerRev;
     private final double ticksPerRev2;
@@ -45,8 +44,9 @@ public class IntakeSubsystemV2 {
     }
 
     public void updateIntake2(boolean stopperOpen, double intakePower) {
-        double power = stopperOpen ? INTAKE_2_FEED_POWER : INTAKE_2_COLLECT_POWER * intakePower;
-        intake2.setPower(power);
+        double fraction = stopperOpen ? 1.0 : INTAKE_2_COLLECT_FRACTION * Math.abs(intakePower);
+        double motorPower = intakePower < 0 ? fraction : -fraction;
+        intake2.setPower(motorPower);
     }
 
     public void stop() {

@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.test;
 
+import org.firstinspires.ftc.teamcode.config.RoboInit;
+
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -31,6 +33,7 @@ public class LogitechVisionDriveOpMode extends LinearOpMode {
 
     @Override
     public void runOpMode() {
+        RoboInit.getFlowerBar(hardwareMap).setPosition(RoboInit.FLOWER_BAR_UP);
 
         // Initialize motors directly
         frontLeft = hardwareMap.get(DcMotor.class, "frontLeft");
