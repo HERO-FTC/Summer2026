@@ -12,7 +12,7 @@ import org.firstinspires.ftc.teamcode.config.RoboInit;
 @TeleOp(name = "-BioBuzzTeleOpNEW", group = "Competition")
 public class MainTeleOp11_20 extends LinearOpMode {
     private static final double TURRET_FRONT = 0.21;
-    private static final double TURRET_LEFT = 0.41;
+    private static final double TURRET_LEFT = 0.25;
     private static final double TURRET_DOWN = 0.10;
     private static final double TURRET_RIGHT = 0.04;
     private static final int OUTTAKE_DEFAULT_PERCENT = 50;
@@ -22,8 +22,8 @@ public class MainTeleOp11_20 extends LinearOpMode {
     private static final long TURRET_REPEAT_INTERVAL_NS = 120_000_000L;
     private static final double TURRET_STICK_THRESHOLD = 0.55;
     private static final double TURRET_STICK_NEUTRAL = 0.20;
-    private static final double FLOWER_BAR_UP = 0.12;
-    private static final double FLOWER_BAR_ENGAGED = 0.50;
+    private static final double FLOWER_BAR_UP = 1.00;
+    private static final double FLOWER_BAR_ENGAGED = 0.4;
 
     @Override
     public void runOpMode() {
@@ -35,6 +35,7 @@ public class MainTeleOp11_20 extends LinearOpMode {
         IntakeSubsystemV2 intake = new IntakeSubsystemV2(robot, hardwareMap);
         ShooterTurretSubsystemV2 shooter =
                 new ShooterTurretSubsystemV2(robot, OUTTAKE_DEFAULT_PERCENT);
+        shooter.configureOuttakePidf();
 
         boolean intakeRunning = false;
         boolean outtakeRunning = false;
@@ -55,11 +56,14 @@ public class MainTeleOp11_20 extends LinearOpMode {
         shooter.setStopper(false);
         robot.flowerBar.setPosition(FLOWER_BAR_UP);
         double turretPosition = TURRET_FRONT;
+        String turretPreset = "UP / FRONT";
         int lastTurretStickDirection = 0;
         long nextTurretNudgeNs = 0L;
         robot.turret.setPosition(turretPosition);
 
         telemetry.addLine("BioBuzz TeleOp Initialized");
+        telemetry.addData("Turret Command", "%s (%.2f)", turretPreset, turretPosition);
+        telemetry.addData("Flower Bar", "UP (%.2f)", FLOWER_BAR_UP);
         telemetry.addLine("Stopper: CLOSED");
         telemetry.addLine("Gamepad 2: Cross intake, Square outtake, Triangle reverse");
         telemetry.addLine("Gamepad 2 D-pad: Up front, Left left, Right right");
@@ -111,16 +115,21 @@ public class MainTeleOp11_20 extends LinearOpMode {
                 double requestedTurretPosition = turretPosition;
                 if (gamepad2.dpad_up) {
                     requestedTurretPosition = TURRET_FRONT;
+                    turretPreset = "UP / FRONT";
                 } else if (gamepad2.dpad_left) {
                     requestedTurretPosition = TURRET_LEFT;
+                    turretPreset = "LEFT";
                 } else if (gamepad2.dpad_right) {
                     requestedTurretPosition = TURRET_RIGHT;
+                    turretPreset = "RIGHT";
                 } else if (gamepad2.dpad_down) {
                     requestedTurretPosition = TURRET_DOWN;
+                    turretPreset = "DOWN";
                 } else if (turretStickDirection != 0
                         && (turretStickDirection != lastTurretStickDirection
                         || nowNs - nextTurretNudgeNs >= 0)) {
                     nextTurretNudgeNs = nowNs + TURRET_REPEAT_INTERVAL_NS;
+                    turretPreset = "MANUAL";
                     requestedTurretPosition = Math.max(0.0, Math.min(1.0,
                             turretPosition - turretStickDirection * TURRET_NUDGE));
                 }
@@ -140,11 +149,7 @@ public class MainTeleOp11_20 extends LinearOpMode {
                 boolean stopperOpen = gamepad2.left_trigger > 0.2;
 
                 if (flowerEngaged != previousFlowerEngaged) {
-                    if (flowerEngaged) {
-                        robot.flowerBar.setPosition(FLOWER_BAR_ENGAGED);
-                    } else {
-                        robot.flowerBar.setPosition(FLOWER_BAR_UP);
-                    }
+                    robot.flowerBar.setPosition(flowerEngaged ? FLOWER_BAR_ENGAGED : FLOWER_BAR_UP);
 
                     previousFlowerEngaged = flowerEngaged;
                 }
@@ -185,7 +190,7 @@ public class MainTeleOp11_20 extends LinearOpMode {
                 shooter.setStopper(stopperOpen);
                 intake.updateIntake2(stopperOpen, intakePower);
 
-                telemetry.addData("Turret Servo Position", "%.2f", turretPosition);
+                telemetry.addData("Turret Command", "%s (%.2f)", turretPreset, turretPosition);
 
                 telemetry.addData(
                         "Intake",
@@ -197,7 +202,8 @@ public class MainTeleOp11_20 extends LinearOpMode {
                 telemetry.addData("Outtake", outtakeRunning ? "ON" : "OFF");
                 telemetry.addData("Brake", brakeEngaged ? "ENGAGED" : "RELEASED");
                 telemetry.addData("Stopper", stopperOpen ? "OPEN" : "CLOSED");
-                telemetry.addData("Flower Bar", flowerEngaged ? "DOWN" : "UP");
+                telemetry.addData("Flower Bar", "%s (%.2f)", flowerEngaged ? "DOWN" : "UP",
+                        flowerEngaged ? FLOWER_BAR_ENGAGED : FLOWER_BAR_UP);
                 telemetry.addData("Intake 1 RPM", "%.1f", intake.getRPM());
                 telemetry.addData("Intake 2 RPM", "%.1f", intake.getRPM2());
                 telemetry.addData("Selected outtake speed", "%.2f", shooter.getSpeedFraction());

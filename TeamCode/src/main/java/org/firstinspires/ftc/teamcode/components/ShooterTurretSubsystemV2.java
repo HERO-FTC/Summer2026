@@ -2,7 +2,9 @@ package org.firstinspires.ftc.teamcode.components;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.config.RoboInit;
 
@@ -16,13 +18,23 @@ public class ShooterTurretSubsystemV2 {
     private static final double BRAKE_ON = 0.001;
     private static final double BRAKE_OFF = 0.51;
 
-    public static final double FLOWER_BAR_DOWN = 0.12;
+    public static final double FLOWER_BAR_DOWN = 1;
     public static final double FLOWER_SERVO_UP = RoboInit.FLOWER_BAR_UP;
 
     private static final double STOPPER_CLOSED = 0.2;
     private static final double STOPPER_OPEN = 0.61;
 
     private static final double MAX_RPM = 6000.0;
+
+    // Set a numeric gain to override that term at OpMode Init, or null to use the hub setting.
+    private static final Double OUTTAKE_KP = null;
+    private static final Double OUTTAKE_KI = null;
+    private static final Double OUTTAKE_KD = null;
+    private static final Double OUTTAKE_KF = null;
+
+    private static final double FLYWHEEL_BOOST_SECONDS = 0.35;
+    private final ElapsedTime flywheelBoostTimer = new ElapsedTime();
+    private boolean flywheelBoostActive;
     private int speedPercent;
 
     public ShooterTurretSubsystemV2(RoboInit robot) {
@@ -46,6 +58,20 @@ public class ShooterTurretSubsystemV2 {
         // flowerBar.setPosition(FLOWER_SERVO_UP);
     }
 
+    public void configureOuttakePidf() {
+        if (OUTTAKE_KP == null && OUTTAKE_KI == null && OUTTAKE_KD == null && OUTTAKE_KF == null) {
+            return;
+        }
+
+        PIDFCoefficients current = outtake.getPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER);
+        outtake.setVelocityPIDFCoefficients(
+                OUTTAKE_KP != null ? OUTTAKE_KP : current.p,
+                OUTTAKE_KI != null ? OUTTAKE_KI : current.i,
+                OUTTAKE_KD != null ? OUTTAKE_KD : current.d,
+                OUTTAKE_KF != null ? OUTTAKE_KF : current.f
+        );
+    }
+
     public void flowerServoUp() {
         flowerBar.setPosition(FLOWER_SERVO_UP);
     }
@@ -66,15 +92,37 @@ public class ShooterTurretSubsystemV2 {
         return speedPercent / 100.0;
     }
 
+    public void startFlywheelWithBoost() {
+        outtake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        outtake.setPower(1.0);
+        flywheelBoostTimer.reset();
+        flywheelBoostActive = true;
+    }
+
+    public void updateFlywheelSpinup() {
+        if (flywheelBoostActive && flywheelBoostTimer.seconds() >= FLYWHEEL_BOOST_SECONDS) {
+            startFlywheel();
+        }
+    }
+
     public void startFlywheel() {
         startFlywheel(getTargetRPM());
     }
 
     public void startFlywheel(double targetRPM) {
+        if (flywheelBoostActive) {
+            flywheelBoostActive = false;
+            outtake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        }
         outtake.setVelocity(targetRPM * 28 / 60.0);
     }
 
     public void stopFlywheel() {
+        if (flywheelBoostActive) {
+            outtake.setPower(0.0);
+            flywheelBoostActive = false;
+            outtake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        }
         outtake.setVelocity(0);
     }
 

@@ -21,7 +21,13 @@ public class RoboInit {
     public CRServo kicker;
     public Servo turret;
 
-    public static final double FLOWER_BAR_UP = 1;
+    public static final double FLOWER_BAR_UP = 0.5;
+    public static final int AUTO_OUTTAKE_SPEED_PERCENT = 53;
+    public static final double AUTO_OUTTAKE_SPINUP_SECONDS = 6.0;
+    public static final double AUTO_GARDEN_PICKUP_POWER = 0.40;
+    public static final int AUTO_SECOND_SHOT_SPEED_PERCENT = 50;
+    public static final double AUTO_INTAKE_START_SECONDS = 4.0;
+    public static final double FLOWER_BAR_AUTO_INIT_POSITION = 1.00;
     public Servo flowerBar;
     public Servo gate;
 
