@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.TeleOp;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
@@ -34,6 +35,7 @@ import static org.firstinspires.ftc.teamcode.config.TurretLookupConstants.*;
  *    gamepad1 D-pad RIGHT reset pose to (72, 0) facing +X
  * =====================================================================================
  */
+@Disabled
 @TeleOp(name = "-BioBuzzTeleOp LOOKUP", group = "Competition")
 public class LookupTeleOp extends LinearOpMode {
 
