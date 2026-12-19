@@ -23,8 +23,6 @@ import java.util.List;
 @Autonomous(name = "1LR", group = "Pedro Pathing")
 public class OneLR extends OpMode {
     private static final double AUTO_LIMIT_SECONDS = 30.0;
-    private static final double TAG_DELAY_SECONDS = 1.5;
-    private static final double SPINUP_TIMEOUT_SECONDS = 4.5;
     private static final double FEED_SECONDS = 1.0;
     private static final double DRIVE_POWER = 0.90;
     private static final double LOW_SIDE_TURRET_POSITION = 0.52;
@@ -48,9 +46,9 @@ public class OneLR extends OpMode {
     public void init() {
         RoboInit robot = new RoboInit(hardwareMap);
         intake = new IntakeSubsystemV2(robot, hardwareMap);
-        outtake = new ShooterTurretSubsystemV2(robot);
+        outtake = new ShooterTurretSubsystemV2(robot, RoboInit.AUTO_OUTTAKE_SPEED_PERCENT);
         robot.turret.setPosition(LOW_SIDE_TURRET_POSITION);
-        robot.flowerBar.setPosition(0.12);
+        robot.flowerBar.setPosition(RoboInit.FLOWER_BAR_AUTO_INIT_POSITION);
         robot.outtake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         outtake.setBrake(false);
         stopMechanisms();
@@ -87,6 +85,7 @@ public class OneLR extends OpMode {
 
     @Override
     public void loop() {
+        outtake.updateFlywheelSpinup();
         if (phase == Phase.FINISHED || phase == Phase.TIMED_OUT) {
             return;
         }
@@ -117,18 +116,18 @@ public class OneLR extends OpMode {
                 scoringTag = tagCamera.isStreaming() ? findRedScoringTag() : null;
                 if (scoringTag != null) {
                     phaseTimer.reset();
-                    intake.run(1.0);
-                    intake.updateIntake2(false, 1.0);
-                    outtake.startFlywheel();
+                    outtake.startFlywheelWithBoost();
                     phase = Phase.SPINUP;
                 } else if (phaseTimer.seconds() >= 4.0) {
                     beginParking();
                 }
                 break;
             case SPINUP:
-                if (phaseTimer.seconds() >= TAG_DELAY_SECONDS
-                        && (outtake.getOuttakeRPM() >= 0.95 * outtake.getTargetRPM()
-                        || phaseTimer.seconds() >= SPINUP_TIMEOUT_SECONDS)) {
+                if (phaseTimer.seconds() >= RoboInit.AUTO_INTAKE_START_SECONDS) {
+                    intake.run(1.0);
+                    intake.updateIntake2(false, 1.0);
+                }
+                if (phaseTimer.seconds() >= RoboInit.AUTO_OUTTAKE_SPINUP_SECONDS) {
                     outtake.setStopper(true);
                     intake.updateIntake2(true, 1.0);
                     phaseTimer.reset();

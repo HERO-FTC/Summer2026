@@ -24,10 +24,9 @@ public class highBLue2TIp extends OpMode {
     private static final double LOW_SCORE_APPROACH_POWER = 0.57;
     private static final double LOW_SCORE_SLOWDOWN_INCHES = 14.0;
     private static final double PATH_TIMEOUT_MS = 850.0;
-    private static final double OPENING_SPINUP_SECONDS = 4.5;
     private static final double GARDEN_HOLD_SECONDS = 1.0;
-    private static final double FLOWER_UP_POSITION = 0.12;
-    private static final double FLOWER_ENGAGED_POSITION = 0.50;
+    private static final double FLOWER_UP_POSITION = RoboInit.FLOWER_BAR_AUTO_INIT_POSITION;
+    private static final double FLOWER_ENGAGED_POSITION = 0.40;
     private static final double FLOWER_DEPLOY_SECONDS = 0.4;
     private static final double FLOWER_APPROACH_INCHES = 7.0;
     private static final double SECOND_SHOT_POSITION_TOLERANCE_INCHES = 3.0;
@@ -61,6 +60,7 @@ public class highBLue2TIp extends OpMode {
     private PathChain backOutOfFlower;
     private final ElapsedTime autoTimer = new ElapsedTime();
     private final ElapsedTime shotTimer = new ElapsedTime();
+    private final ElapsedTime flywheelTimer = new ElapsedTime();
     private final ElapsedTime settleTimer = new ElapsedTime();
     private final ElapsedTime followThroughTimer = new ElapsedTime();
     private boolean followingThrough;
@@ -70,7 +70,7 @@ public class highBLue2TIp extends OpMode {
     public void init() {
         robot = new RoboInit(hardwareMap);
         intake = new IntakeSubsystemV2(robot, hardwareMap);
-        outtake = new ShooterTurretSubsystemV2(robot);
+        outtake = new ShooterTurretSubsystemV2(robot, RoboInit.AUTO_OUTTAKE_SPEED_PERCENT);
         robot.flowerBar.setPosition(FLOWER_UP_POSITION);
         robot.turret.setPosition(TURRET_ZERO_POSITION);
         robot.outtake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -113,14 +113,15 @@ public class highBLue2TIp extends OpMode {
     @Override
     public void start() {
         autoTimer.reset();
-        intake.updateIntake2(false, 1.0);
         phase = Phase.OPENING_SPINUP;
-        outtake.startFlywheel();
+        outtake.startFlywheelWithBoost();
+        flywheelTimer.reset();
         shotTimer.reset();
     }
 
     @Override
     public void loop() {
+        outtake.updateFlywheelSpinup();
         double elapsed = autoTimer.seconds();
         if (elapsed >= AUTO_LIMIT_SECONDS) {
             stopMechanisms();
@@ -140,13 +141,16 @@ public class highBLue2TIp extends OpMode {
             stopOuttake();
         }
 
-        if (phase == Phase.OPENING_SPINUP && flywheelReady()) {
+        if (phase == Phase.OPENING_SPINUP && flywheelTimer.seconds() >= RoboInit.AUTO_INTAKE_START_SECONDS) {
             intake.run(1.0);
+            intake.updateIntake2(false, 1.0);
+        }
+        if (phase == Phase.OPENING_SPINUP && flywheelReady()) {
             beginFeed(Phase.OPENING_FEED);
         } else if (phase == Phase.OPENING_FEED && shotTimer.seconds() >= FEED_SECONDS) {
             beginFollowThrough();
             robot.flowerBar.setPosition(FLOWER_ENGAGED_POSITION);
-            follower.followPath(sweep, SWEEP_POWER, true);
+            follower.followPath(sweep, RoboInit.AUTO_GARDEN_PICKUP_POWER, true);
             phase = Phase.SWEEPING;
         } else if (phase == Phase.SWEEPING && !follower.isBusy()) {
             robot.flowerBar.setPosition(FLOWER_UP_POSITION);
@@ -155,7 +159,9 @@ public class highBLue2TIp extends OpMode {
         } else if (phase == Phase.HOLDING_AT_GARDEN
                 && shotTimer.seconds() >= GARDEN_HOLD_SECONDS) {
             followingThrough = false;
+            outtake.setSpeedPercent(RoboInit.AUTO_SECOND_SHOT_SPEED_PERCENT);
             outtake.startFlywheel();
+            flywheelTimer.reset();
             follower.followPath(crossToPose3, CROSSING_POWER, true);
             phase = Phase.CROSSING_TO_POSE_3;
         } else if (phase == Phase.CROSSING_TO_POSE_3 && !follower.isBusy()) {
@@ -168,12 +174,14 @@ public class highBLue2TIp extends OpMode {
             if (!atPose3()) {
                 settleTimer.reset();
             }
-            if (settleTimer.seconds() >= SECOND_SHOT_SETTLE_SECONDS
-                    || shotTimer.seconds() >= SECOND_SHOT_TIMEOUT_SECONDS) {
+            if (flywheelReady() && (settleTimer.seconds() >= SECOND_SHOT_SETTLE_SECONDS
+                    || shotTimer.seconds() >= SECOND_SHOT_TIMEOUT_SECONDS)) {
                 beginFeed(Phase.POSE_3_FEED);
             }
         } else if (phase == Phase.POSE_3_FEED && shotTimer.seconds() >= FEED_SECONDS) {
             closeGateForCollection();
+            outtake.setSpeedPercent(RoboInit.AUTO_OUTTAKE_SPEED_PERCENT);
+            outtake.startFlywheel();
             robot.flowerBar.setPosition(FLOWER_ENGAGED_POSITION);
             shotTimer.reset();
             phase = Phase.DEPLOYING_FLOWER_BAR;
@@ -184,7 +192,7 @@ public class highBLue2TIp extends OpMode {
         } else if (phase == Phase.MOVING_TO_POSE_4 && !follower.isBusy()) {
             follower.followPath(moveIntoFlower, SWEEP_POWER, true);
             phase = Phase.MOVING_INTO_FLOWER;
-        } else if (phase == Phase.MOVING_INTO_FLOWER && !follower.isBusy()) {
+        } else if (phase == Phase.MOVING_INTO_FLOWER && !follower.isBusy() && flywheelReady()) {
             beginFeed(Phase.FLOWER_FEED);
         } else if (phase == Phase.FLOWER_FEED && shotTimer.seconds() >= FEED_SECONDS) {
             closeGateForCollection();
@@ -234,8 +242,7 @@ public class highBLue2TIp extends OpMode {
     }
 
     private boolean flywheelReady() {
-        return outtake.getOuttakeRPM() >= 0.95 * outtake.getTargetRPM()
-                || shotTimer.seconds() >= OPENING_SPINUP_SECONDS;
+        return flywheelTimer.seconds() >= RoboInit.AUTO_OUTTAKE_SPINUP_SECONDS;
     }
 
     private void closeGateForCollection() {
