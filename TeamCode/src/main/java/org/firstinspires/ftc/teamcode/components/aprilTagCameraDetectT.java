@@ -106,6 +106,7 @@
 package org.firstinspires.ftc.teamcode.components;
 
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
+import org.firstinspires.ftc.robotcore.external.stream.CameraStreamServer;
 
 import org.firstinspires.ftc.vision.VisionPortal;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
@@ -134,6 +135,12 @@ public class aprilTagCameraDetectT {
                 .setCamera(webcam)
                 .addProcessor(aprilTagProcessor)
                 .build();
+    }
+
+    public void enableDriverStationPreview() {
+        if (visionPortal != null) {
+            CameraStreamServer.getInstance().setSource(visionPortal);
+        }
     }
 
     // Get all AprilTag detections

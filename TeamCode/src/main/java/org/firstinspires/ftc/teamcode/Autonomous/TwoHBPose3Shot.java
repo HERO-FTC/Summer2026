@@ -19,10 +19,16 @@ import org.firstinspires.ftc.teamcode.pedroPathing.BioBuzzConstants;
 @Autonomous(name = "2HB - Pose 3 Shot", group = "Pedro Pathing")
 public class TwoHBPose3Shot extends OpMode {
     private static final double AUTO_LIMIT_SECONDS = 30.0;
-    private static final double TURRET_POSITION = 0.95;
-    private static final double POSE_3_TURRET_POSITION = 0.91;
+    private static final double TURRET_POSITION = 0.93;
+    private static final double POSE_3_TURRET_POSITION = 0.89;
+    private static final double POSE_3_TARGET_RPM = 3234.0;
+    private static final double FLOWER_BAR_UP = 1;
+    private static final int POSE_1_OUTTAKE_SPEED_PERCENT = 56;
+    private static final double INTAKE_START_SECONDS = 5.5;
+    private static final double SPINUP_TIMEOUT_SECONDS = 7;
     private static final double FEED_SECONDS = 1.0;
     private static final double GARDEN_HOLD_SECONDS = 1.5;
+    private static final double SWEEP_POWER = 0.40;
     private static final double CROSSING_POWER = 0.77; //.75
     private static final double POSE_3_APPROACH_POWER = CROSSING_POWER * 0.85;
     private static final double POSE_3_SLOWDOWN_INCHES = 14.0;
@@ -49,6 +55,7 @@ public class TwoHBPose3Shot extends OpMode {
     private IntakeSubsystemV2 intake;
     private ShooterTurretSubsystemV2 outtake;
     private Servo turret;
+    private double shotTargetRPM;
     private PathChain sweep;
     private PathChain crossing;
     private PathChain wallApproach;
@@ -58,10 +65,10 @@ public class TwoHBPose3Shot extends OpMode {
     public void init() {
         RoboInit robot = new RoboInit(hardwareMap);
         intake = new IntakeSubsystemV2(robot, hardwareMap);
-        outtake = new ShooterTurretSubsystemV2(robot, RoboInit.AUTO_OUTTAKE_SPEED_PERCENT);
-        robot.flowerBar.setPosition(RoboInit.FLOWER_BAR_AUTO_INIT_POSITION);
+        outtake = new ShooterTurretSubsystemV2(robot, POSE_1_OUTTAKE_SPEED_PERCENT);
         turret = robot.turret;
         turret.setPosition(TURRET_POSITION);
+        robot.flowerBar.setPosition(FLOWER_BAR_UP);
         robot.outtake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         outtake.setBrake(false);
         stopMechanisms();
@@ -97,13 +104,13 @@ public class TwoHBPose3Shot extends OpMode {
     public void start() {
         autoTimer.reset();
         phaseTimer.reset();
-        outtake.startFlywheelWithBoost();
+        shotTargetRPM = outtake.getTargetRPM();
+        outtake.startFlywheel(shotTargetRPM);
         phase = Phase.SPINUP;
     }
 
     @Override
     public void loop() {
-        outtake.updateFlywheelSpinup();
         if (phase == Phase.FINISHED || phase == Phase.TIMED_OUT
                 || phase == Phase.POSE_3_NOT_SETTLED) {
             return;
@@ -129,26 +136,31 @@ public class TwoHBPose3Shot extends OpMode {
                     Math.toDegrees(follower.getPose().getHeading()), Math.toDegrees(targetHeading));
         }
         telemetry.addData("Outtake RPM", "%.0f / %.0f",
-                outtake.getOuttakeRPM(), outtake.getTargetRPM());
+                outtake.getOuttakeRPM(), shotTargetRPM);
         telemetry.update();
     }
 
     private void advancePhase() {
         switch (phase) {
             case SPINUP:
-                if (phaseTimer.seconds() >= RoboInit.AUTO_INTAKE_START_SECONDS) {
+                if (phaseTimer.seconds() >= INTAKE_START_SECONDS) {
                     intake.run(1.0);
                     intake.updateIntake2(false, 1.0);
+                    phase = Phase.WAITING_FOR_PRELOAD_RPM;
                 }
-                if (phaseTimer.seconds() >= RoboInit.AUTO_OUTTAKE_SPINUP_SECONDS) {
+                break;
+            case WAITING_FOR_PRELOAD_RPM:
+                if (outtake.getOuttakeRPM() >= 0.95 * shotTargetRPM
+                        || phaseTimer.seconds() >= SPINUP_TIMEOUT_SECONDS) {
                     beginFeed(Phase.PRELOAD_FEED);
                 }
                 break;
             case PRELOAD_FEED:
                 if (phaseTimer.seconds() >= FEED_SECONDS) {
                     outtake.setStopper(false);
+                    outtake.stopFlywheel();
                     intake.updateIntake2(false, 1.0);
-                    follower.followPath(sweep, RoboInit.AUTO_GARDEN_PICKUP_POWER, true);
+                    follower.followPath(sweep, SWEEP_POWER, true);
                     phase = Phase.SWEEPING;
                 }
                 break;
@@ -161,8 +173,8 @@ public class TwoHBPose3Shot extends OpMode {
             case GARDEN_HOLD:
                 if (phaseTimer.seconds() >= GARDEN_HOLD_SECONDS) {
                     turret.setPosition(POSE_3_TURRET_POSITION);
-                    outtake.setSpeedPercent(RoboInit.AUTO_SECOND_SHOT_SPEED_PERCENT);
-                    outtake.startFlywheel();
+                    shotTargetRPM = POSE_3_TARGET_RPM;
+                    outtake.startFlywheel(shotTargetRPM);
                     follower.followPath(crossing, CROSSING_POWER, true);
                     phase = Phase.CROSSING;
                 }
@@ -180,7 +192,8 @@ public class TwoHBPose3Shot extends OpMode {
                     settleTimer.reset();
                 }
                 boolean shotTimedOut = phaseTimer.seconds() >= SECOND_SHOT_TIMEOUT_SECONDS;
-                if (settleTimer.seconds() >= SETTLE_SECONDS) {
+                if (settleTimer.seconds() >= SETTLE_SECONDS
+                        && (outtake.getOuttakeRPM() >= 0.95 * shotTargetRPM || shotTimedOut)) {
                     beginFeed(Phase.POSE_3_FEED);
                 } else if (shotTimedOut) {
                     finish(Phase.POSE_3_NOT_SETTLED);
@@ -188,8 +201,7 @@ public class TwoHBPose3Shot extends OpMode {
                 break;
             case POSE_3_FEED:
                 if (phaseTimer.seconds() >= FEED_SECONDS) {
-                    outtake.setStopper(false);
-                    intake.updateIntake2(false, 1.0);
+                    stopMechanisms();
                     phaseTimer.reset();
                     follower.followPath(wallApproach, WALL_APPROACH_POWER, false);
                     phase = Phase.WALL_APPROACH;
@@ -261,7 +273,7 @@ public class TwoHBPose3Shot extends OpMode {
     }
 
     private enum Phase {
-        READY, SPINUP, PRELOAD_FEED, SWEEPING, GARDEN_HOLD, CROSSING,
+        READY, SPINUP, WAITING_FOR_PRELOAD_RPM, PRELOAD_FEED, SWEEPING, GARDEN_HOLD, CROSSING,
         SETTLING_AT_POSE_3, POSE_3_FEED, WALL_APPROACH, POSE_3_NOT_SETTLED, FINISHED, TIMED_OUT
     }
 }

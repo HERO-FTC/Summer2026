@@ -12,8 +12,8 @@ import org.firstinspires.ftc.teamcode.config.RoboInit;
 @TeleOp(name = "-BioBuzzTeleOpNEW", group = "Competition")
 public class MainTeleOp11_20 extends LinearOpMode {
     private static final double TURRET_FRONT = 0.21;
-    private static final double TURRET_LEFT = 0.25;
-    private static final double TURRET_DOWN = 0.10;
+    private static final double TURRET_LEFT = 0.97;
+    private static final double TURRET_DOWN = 0.78;
     private static final double TURRET_RIGHT = 0.04;
     private static final int OUTTAKE_DEFAULT_PERCENT = 50;
     private static final int OUTTAKE_TRIANGLE_PERCENT = 52;
