@@ -6,7 +6,6 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
 
-
 import org.firstinspires.ftc.teamcode.config.RoboInit;
 
 public class DriveSystemV2 {
@@ -22,7 +21,6 @@ public class DriveSystemV2 {
     private static final double MAX_POWER = 0.90;
     private static final double MIN_POWER = 0.50;
 
-
     public DriveSystemV2(RoboInit robot) {
 
         frontLeft = robot.frontLeft;
@@ -32,9 +30,11 @@ public class DriveSystemV2 {
 
         stopper = robot.gate;
 
-        frontLeft.setDirection(DcMotor.Direction.REVERSE);
-        backLeft.setDirection(DcMotor.Direction.REVERSE);
+        frontLeft.setDirection(DcMotorSimple.Direction.REVERSE);
+        backLeft.setDirection(DcMotorSimple.Direction.REVERSE);
+
         frontRight.setDirection(DcMotorSimple.Direction.FORWARD);
+        backRight.setDirection(DcMotorSimple.Direction.FORWARD);
 
         frontLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         frontRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -42,12 +42,21 @@ public class DriveSystemV2 {
         backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
     }
 
-    public void drive(double forward, double strafe, double turn) {
+    public void drive(
+            double forward,
+            double strafe,
+            double turn
+    ) {
         drive(forward, strafe, turn, 0, 0);
     }
 
-    public void drive(double forward, double strafe, double turn,
-                      double rightTrigger, double leftTrigger) {
+    public void drive(
+            double forward,
+            double strafe,
+            double turn,
+            double rightTrigger,
+            double leftTrigger
+    ) {
 
         double driveScale = DEFAULT_POWER;
 
@@ -72,18 +81,11 @@ public class DriveSystemV2 {
                 )
         );
 
-        fl = (fl / max) * driveScale;
-        fr = (fr / max) * driveScale;
-        bl = (bl / max) * driveScale;
-        br = (br / max) * driveScale;
-
-        frontLeft.setPower(fl);
-        frontRight.setPower(fr);
-        backLeft.setPower(bl);
-        backRight.setPower(br);
+        frontLeft.setPower(fl / max * driveScale);
+        frontRight.setPower(fr / max * driveScale);
+        backLeft.setPower(bl / max * driveScale);
+        backRight.setPower(br / max * driveScale);
     }
-
-
 
     public void stop() {
         frontLeft.setPower(0);
@@ -92,5 +94,3 @@ public class DriveSystemV2 {
         backRight.setPower(0);
     }
 }
-
-
