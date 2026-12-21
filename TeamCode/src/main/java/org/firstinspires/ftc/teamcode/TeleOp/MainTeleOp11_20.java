@@ -5,23 +5,16 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
 import org.firstinspires.ftc.teamcode.components.IntakeSubsystemV2;
+import org.firstinspires.ftc.teamcode.components.M3TurretAutoAim;
 import org.firstinspires.ftc.teamcode.components.DriveSystemV2;
 import org.firstinspires.ftc.teamcode.components.ShooterTurretSubsystemV2;
 import org.firstinspires.ftc.teamcode.config.RoboInit;
 
 @TeleOp(name = "-BioBuzzTeleOpNEW", group = "Competition")
 public class MainTeleOp11_20 extends LinearOpMode {
-    private static final double TURRET_FRONT = 0.21;
-    private static final double TURRET_LEFT = 0.97;
-    private static final double TURRET_DOWN = 0.78;
-    private static final double TURRET_RIGHT = 0.04;
     private static final int OUTTAKE_DEFAULT_PERCENT = 50;
     private static final int OUTTAKE_TRIANGLE_PERCENT = 52;
     private static final int OUTTAKE_STEP_PERCENT = 2;
-    private static final double TURRET_NUDGE = 0.02;
-    private static final long TURRET_REPEAT_INTERVAL_NS = 120_000_000L;
-    private static final double TURRET_STICK_THRESHOLD = 0.55;
-    private static final double TURRET_STICK_NEUTRAL = 0.20;
     private static final double FLOWER_BAR_UP = 1.00;
     private static final double FLOWER_BAR_ENGAGED = 0.4;
 
@@ -29,13 +22,14 @@ public class MainTeleOp11_20 extends LinearOpMode {
     public void runOpMode() {
 
         RoboInit robot = new RoboInit(hardwareMap);
-        robot.outtake.setDirection(DcMotorSimple.Direction.FORWARD);
+        robot.outtake.setDirection(DcMotorSimple.Direction.REVERSE);
 
         DriveSystemV2 drive = new DriveSystemV2(robot);
         IntakeSubsystemV2 intake = new IntakeSubsystemV2(robot, hardwareMap);
         ShooterTurretSubsystemV2 shooter =
                 new ShooterTurretSubsystemV2(robot, OUTTAKE_DEFAULT_PERCENT);
         shooter.configureOuttakePidf();
+        M3TurretAutoAim turret = new M3TurretAutoAim(hardwareMap);
 
         boolean intakeRunning = false;
         boolean outtakeRunning = false;
@@ -55,22 +49,24 @@ public class MainTeleOp11_20 extends LinearOpMode {
 
         shooter.setStopper(false);
         robot.flowerBar.setPosition(FLOWER_BAR_UP);
-        double turretPosition = TURRET_FRONT;
-        String turretPreset = "UP / FRONT";
-        int lastTurretStickDirection = 0;
-        long nextTurretNudgeNs = 0L;
-        robot.turret.setPosition(turretPosition);
+        boolean previousTurretLock = false;
 
-        telemetry.addLine("BioBuzz TeleOp Initialized");
-        telemetry.addData("Turret Command", "%s (%.2f)", turretPreset, turretPosition);
-        telemetry.addData("Flower Bar", "UP (%.2f)", FLOWER_BAR_UP);
-        telemetry.addLine("Stopper: CLOSED");
-        telemetry.addLine("Gamepad 2: Cross intake, Square outtake, Triangle reverse");
-        telemetry.addLine("Gamepad 2 D-pad: Up front, Left left, Right right");
-        telemetry.update();
+        while (opModeInInit()) {
+            telemetry.addLine("BioBuzz TeleOp Initialized");
+            telemetry.addLine("M3 dual Axon: turretAim + turretAim2");
+            telemetry.addData("Flower Bar", "UP (%.2f)", FLOWER_BAR_UP);
+            telemetry.addLine("Stopper: CLOSED");
+            telemetry.addLine("Gamepad 2: Cross intake, Square outtake, Triangle reverse");
+            telemetry.addLine("Gamepad 1 D-pad up: Toggle front lock / auto aim");
+            turret.update(telemetry);
+            telemetry.update();
+            idle();
+        }
 
         waitForStart();
         if (isStopRequested()) return;
+        turret.start();
+        long previousTurretUpdateNs = System.nanoTime();
 
         try {
             while (opModeIsActive()) {
@@ -101,45 +97,16 @@ public class MainTeleOp11_20 extends LinearOpMode {
                     intakeRunning = intakeReversed;
                 }
 
-                double stickX = gamepad2.right_stick_x;
-                int turretStickDirection = lastTurretStickDirection;
-                if (stickX >= TURRET_STICK_THRESHOLD) {
-                    turretStickDirection = 1;
-                } else if (stickX <= -TURRET_STICK_THRESHOLD) {
-                    turretStickDirection = -1;
-                } else if (Math.abs(stickX) <= TURRET_STICK_NEUTRAL) {
-                    turretStickDirection = 0;
+                boolean turretLock = gamepad1.dpad_up;
+                if (turretLock && !previousTurretLock) {
+                    turret.setEnabled(!turret.isEnabled());
                 }
+                previousTurretLock = turretLock;
 
                 long nowNs = System.nanoTime();
-                double requestedTurretPosition = turretPosition;
-                if (gamepad2.dpad_up) {
-                    requestedTurretPosition = TURRET_FRONT;
-                    turretPreset = "UP / FRONT";
-                } else if (gamepad2.dpad_left) {
-                    requestedTurretPosition = TURRET_LEFT;
-                    turretPreset = "LEFT";
-                } else if (gamepad2.dpad_right) {
-                    requestedTurretPosition = TURRET_RIGHT;
-                    turretPreset = "RIGHT";
-                } else if (gamepad2.dpad_down) {
-                    requestedTurretPosition = TURRET_DOWN;
-                    turretPreset = "DOWN";
-                } else if (turretStickDirection != 0
-                        && (turretStickDirection != lastTurretStickDirection
-                        || nowNs - nextTurretNudgeNs >= 0)) {
-                    nextTurretNudgeNs = nowNs + TURRET_REPEAT_INTERVAL_NS;
-                    turretPreset = "MANUAL";
-                    requestedTurretPosition = Math.max(0.0, Math.min(1.0,
-                            turretPosition - turretStickDirection * TURRET_NUDGE));
-                }
-                lastTurretStickDirection = turretStickDirection;
-
-
-                if (requestedTurretPosition != turretPosition) {
-                    turretPosition = requestedTurretPosition;
-                    robot.turret.setPosition(turretPosition);
-                }
+                double elapsedSeconds = Math.min((nowNs - previousTurretUpdateNs) * 1e-9, 0.05);
+                previousTurretUpdateNs = nowNs;
+                turret.adjustAimTrim(gamepad2.right_stick_x, elapsedSeconds);
 
                 if (gamepad2.right_bumper && !previousRB) {
                     brakeEngaged = !brakeEngaged;
@@ -190,7 +157,7 @@ public class MainTeleOp11_20 extends LinearOpMode {
                 shooter.setStopper(stopperOpen);
                 intake.updateIntake2(stopperOpen, intakePower);
 
-                telemetry.addData("Turret Command", "%s (%.2f)", turretPreset, turretPosition);
+                turret.update(telemetry);
 
                 telemetry.addData(
                         "Intake",
@@ -216,6 +183,7 @@ public class MainTeleOp11_20 extends LinearOpMode {
             drive.stop();
             intake.stop();
             shooter.stop();
+            turret.stop();
             robot.flowerBar.setPosition(FLOWER_BAR_UP);
         }
     }
