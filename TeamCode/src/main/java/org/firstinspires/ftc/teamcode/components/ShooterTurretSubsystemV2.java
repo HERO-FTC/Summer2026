@@ -11,6 +11,7 @@ import org.firstinspires.ftc.teamcode.config.RoboInit;
 public class ShooterTurretSubsystemV2 {
 
     private final DcMotorEx outtake;
+    private final DcMotorEx outtake2;
     private final Servo brake;
     private final Servo flowerBar;
     private final Servo stopper;
@@ -45,6 +46,7 @@ public class ShooterTurretSubsystemV2 {
         setSpeedPercent(initialSpeedPercent);
 
         outtake = robot.outtake;
+        outtake2 = robot.outtake;
         brake = robot.brake;
         stopper = robot.gate;
         flowerBar = robot.flowerBar;
@@ -95,6 +97,8 @@ public class ShooterTurretSubsystemV2 {
     public void startFlywheelWithBoost() {
         outtake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         outtake.setPower(1.0);
+        outtake2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        outtake2.setPower(1.0);
         flywheelBoostTimer.reset();
         flywheelBoostActive = true;
     }
@@ -113,17 +117,22 @@ public class ShooterTurretSubsystemV2 {
         if (flywheelBoostActive) {
             flywheelBoostActive = false;
             outtake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+            outtake2.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         }
         outtake.setVelocity(targetRPM * 28 / 60.0);
+        outtake2.setVelocity(targetRPM * 28 / 60.0);
     }
 
     public void stopFlywheel() {
         if (flywheelBoostActive) {
             outtake.setPower(0.0);
+            outtake2.setPower(0.0);
             flywheelBoostActive = false;
             outtake.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         }
         outtake.setVelocity(0);
+        outtake.setVelocity(0);
+
     }
 
     public void runOuttake(double power) {
@@ -151,9 +160,11 @@ public class ShooterTurretSubsystemV2 {
 
     public void stop() {
         outtake.setPower(0);
-        stopper.setPosition(STOPPER_CLOSED);
+        outtake2.setPower(0);
 
-        // Flower bar shutdown command disabled.
-        // flowerBar.setPosition(FLOWER_SERVO_UP);
+        stopper.setPosition(STOPPER_CLOSED);
+//
+//         Flower bar shutdown command disabled.
+//         flowerBar.setPosition(FLOWER_SERVO_UP);
     }
 }

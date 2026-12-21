@@ -15,6 +15,9 @@ public class MainTeleOp11_20 extends LinearOpMode {
     private static final int OUTTAKE_DEFAULT_PERCENT = 50;
     private static final int OUTTAKE_TRIANGLE_PERCENT = 52;
     private static final int OUTTAKE_STEP_PERCENT = 2;
+    private static final int OUTTAKE2_DEFAULT_PERCENT = 50;
+    private static final int OUTTAKE2_TRIANGLE_PERCENT = 52;
+    private static final int OUTTAKE2_STEP_PERCENT = 2;
     private static final double FLOWER_BAR_UP = 1.00;
     private static final double FLOWER_BAR_ENGAGED = 0.4;
 
@@ -23,6 +26,7 @@ public class MainTeleOp11_20 extends LinearOpMode {
 
         RoboInit robot = new RoboInit(hardwareMap);
         robot.outtake.setDirection(DcMotorSimple.Direction.REVERSE);
+        robot.outtake2.setDirection(DcMotorSimple.Direction.REVERSE);
 
         DriveSystemV2 drive = new DriveSystemV2(robot);
         IntakeSubsystemV2 intake = new IntakeSubsystemV2(robot, hardwareMap);
@@ -33,6 +37,7 @@ public class MainTeleOp11_20 extends LinearOpMode {
 
         boolean intakeRunning = false;
         boolean outtakeRunning = false;
+        boolean outtake2Running = false;
         boolean brakeEngaged = false;
         boolean intakeReversed = false;
 
