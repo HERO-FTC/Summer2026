@@ -57,7 +57,7 @@ public class MainTeleOp11_20 extends LinearOpMode {
             RoboInit.FLOWER_BAR_UP;
 
     private static final double FLOWER_BAR_ENGAGED =
-            RoboInit.FLOWER_BAR_ENGAGED;
+            RoboInit.FLOWER_BAR_AUTO_INIT_POSITION;
 
     private static double wrap(double angle) {
         return Math.toDegrees(
@@ -102,8 +102,8 @@ public class MainTeleOp11_20 extends LinearOpMode {
         Limelight3A camera =
                 hardwareMap.get(Limelight3A.class, "limelight");
 
-        Servo firstTurretServo = robot.turretAim;
-        Servo secondTurretServo = robot.turretAim2;
+        Servo firstTurretServo = robot.TL;
+        Servo secondTurretServo = robot.TR;
 
         camera.pipelineSwitch(PIPELINE);
 
