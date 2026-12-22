@@ -48,6 +48,7 @@ public class LookupTeleOp extends LinearOpMode {
         IntakeSubsystemV2 intake = new IntakeSubsystemV2(robot, hardwareMap);
         ShooterTurretSubsystemV2 shooter =
                 new ShooterTurretSubsystemV2(robot);
+        shooter.configureOuttakePidf();
 
         // ---- Lookup turret ----
         PinpointPose pose = new PinpointPose(hardwareMap);

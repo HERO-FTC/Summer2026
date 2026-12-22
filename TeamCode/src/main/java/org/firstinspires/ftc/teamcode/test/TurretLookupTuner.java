@@ -83,6 +83,7 @@ public class TurretLookupTuner extends LinearOpMode {
         DriveSystemV2 drive = new DriveSystemV2(robot);
         IntakeSubsystemV2 intake = new IntakeSubsystemV2(robot, hardwareMap);
         ShooterTurretSubsystemV2 shooter = new ShooterTurretSubsystemV2(robot);
+        shooter.configureOuttakePidf();
         PinpointPose pose = new PinpointPose(hardwareMap);
         TurretLookupAim aim = new TurretLookupAim(hardwareMap);
 

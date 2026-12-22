@@ -10,7 +10,6 @@ import org.firstinspires.ftc.teamcode.config.RoboInit;
 
 @Autonomous(name = "High Blue Stationary Shot Test", group = "Pedro Pathing")
 public class HighBlueTwoAndHalfTipPaths extends OpMode {
-    private static final double SPINUP_SECONDS = 5.0;
     private static final double FEED_SECONDS = 1.75;
     private static final double FOLLOW_THROUGH_SECONDS = 1.25;
 
@@ -23,24 +22,27 @@ public class HighBlueTwoAndHalfTipPaths extends OpMode {
     public void init() {
         RoboInit robot = new RoboInit(hardwareMap);
         intake = new IntakeSubsystemV2(robot, hardwareMap);
-        outtake = new ShooterTurretSubsystemV2(robot);
-        outtake.flowerServoDown();
+        outtake = new ShooterTurretSubsystemV2(robot, RoboInit.AUTO_OUTTAKE_SPEED_PERCENT);
+        robot.flowerBar.setPosition(RoboInit.FLOWER_BAR_AUTO_INIT_POSITION);
         stopMechanisms();
     }
 
     @Override
     public void start() {
 
-        outtake.startFlywheel();
-        intake.run(1.0);
-        intake.updateIntake2(false, 1.0);
+        outtake.startFlywheelWithBoost();
         timer.reset();
         phase = Phase.SPINNING_UP;
     }
 
     @Override
     public void loop() {
-        if (phase == Phase.SPINNING_UP && timer.seconds() >= SPINUP_SECONDS) {
+        outtake.updateFlywheelSpinup();
+        if (phase == Phase.SPINNING_UP && timer.seconds() >= RoboInit.AUTO_INTAKE_START_SECONDS) {
+            intake.run(1.0);
+            intake.updateIntake2(false, 1.0);
+        }
+        if (phase == Phase.SPINNING_UP && timer.seconds() >= RoboInit.AUTO_OUTTAKE_SPINUP_SECONDS) {
 
             outtake.setStopper(true);
             intake.updateIntake2(true, 1.0);

@@ -15,21 +15,20 @@ public class RoboInit {
 
     public DcMotorEx intake;
     public DcMotorEx outtake;
+    public DcMotorEx outtake2;
     public DcMotorEx intake2;
 
     public Servo brake;
+    public Servo TR;
+    public Servo TL;
     public CRServo kicker;
-    public static final String TURRET_RIGHT_NAME = "TR";
-    public static final String TURRET_LEFT_NAME = "TL";
-    public static final String HOOD_NAME = "hood";
-    public Servo turretRight;
-    public Servo turretLeft;
-    public Servo hood;
-    @Deprecated public Servo turret;
+    public Servo turret;
 
     public static final double FLOWER_BAR_UP = 0.5;
     public static final int AUTO_OUTTAKE_SPEED_PERCENT = 53;
+    public static final int AUTO_OUTTAKE2_SPEED_PERCENT = 53;
     public static final double AUTO_OUTTAKE_SPINUP_SECONDS = 6.0;
+    public static final double AUTO_OUTTAKE2_SPINUP_SECONDS = 6.0;
     public static final double AUTO_GARDEN_PICKUP_POWER = 0.40;
     public static final int AUTO_SECOND_SHOT_SPEED_PERCENT = 50;
     public static final double AUTO_INTAKE_START_SECONDS = 4.0;
@@ -47,21 +46,17 @@ public class RoboInit {
         intake = hardwareMap.get(DcMotorEx.class, "intake");
         intake2 = hardwareMap.get(DcMotorEx.class, "intake2");
         outtake = hardwareMap.get(DcMotorEx.class, "outtake");
-
-        brake = hardwareMap.get(Servo.class, "brake");//e5
+        outtake2 = hardwareMap.get(DcMotorEx.class, "outtake2");
+        brake = hardwareMap.get(Servo.class, "brake");
        // kicker = hardwareMap.get(CRServo.class, "kick");
-        turretRight = hardwareMap.get(Servo.class, TURRET_RIGHT_NAME);
-        turretLeft = hardwareMap.get(Servo.class, TURRET_LEFT_NAME);
-        hood = hardwareMap.get(Servo.class, HOOD_NAME);
-        turret = turretRight;
-        gate = hardwareMap.get(Servo.class, "gate");//c4
+        TR = hardwareMap.get(Servo.class, "TR");
+        TL = hardwareMap.get(Servo.class, "TL");
+        gate = hardwareMap.get(Servo.class, "gate");
         flowerBar = getFlowerBar(hardwareMap);
     }
 
     public static Servo getFlowerBar(HardwareMap hardwareMap) {
-        Servo servo = hardwareMap.tryGet(Servo.class, "flower");//c0
-        return servo != null ? servo : hardwareMap.get(Servo.class, "flowerBar");
+        Servo servo = hardwareMap.tryGet(Servo.class, "flowerBar");
+        return servo != null ? servo : hardwareMap.get(Servo.class, "flower");
     }
 }
-
-
