@@ -11,7 +11,7 @@ import org.firstinspires.ftc.teamcode.components.PinpointPose;
 public class DualAxonAimTest extends LinearOpMode {
 
     private static final boolean CALIBRATED = false;
-    private static final String SECOND_SERVO = "turretAim2";
+    private static final String SECOND_SERVO = "turreetLeft";
     private static final double FIRST_ZERO = 0.320, SECOND_ZERO = 0.320;
     private static final double FIRST_PER_DEG = 1.0 / 355, SECOND_PER_DEG = -1.0 / 355;
     private static final double MAX_ANGLE = 95;
@@ -23,7 +23,7 @@ public class DualAxonAimTest extends LinearOpMode {
     @Override public void runOpMode() {
         PinpointPose pose = new PinpointPose(hardwareMap);
         Limelight3A camera = hardwareMap.get(Limelight3A.class, "limelight");
-        Servo first = hardwareMap.tryGet(Servo.class, "turretAim");
+        Servo first = hardwareMap.tryGet(Servo.class, "turretRight");
         Servo second = hardwareMap.tryGet(Servo.class, SECOND_SERVO);
         boolean enabled = CALIBRATED && first != null && second != null && TARGET_TAG >= 0;
         camera.pipelineSwitch(PIPELINE);
@@ -98,4 +98,5 @@ public class DualAxonAimTest extends LinearOpMode {
     private static double wrap(double a) { return Math.toDegrees(Math.atan2(Math.sin(Math.toRadians(a)),Math.cos(Math.toRadians(a)))); }
     private static double clip(double a,double lo,double hi) { return Math.max(lo,Math.min(hi,a)); }
 }
+
 

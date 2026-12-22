@@ -19,7 +19,13 @@ public class RoboInit {
 
     public Servo brake;
     public CRServo kicker;
-    public Servo turret;
+    public static final String TURRET_RIGHT_NAME = "TR";
+    public static final String TURRET_LEFT_NAME = "TL";
+    public static final String HOOD_NAME = "hood";
+    public Servo turretRight;
+    public Servo turretLeft;
+    public Servo hood;
+    @Deprecated public Servo turret;
 
     public static final double FLOWER_BAR_UP = 0.5;
     public static final int AUTO_OUTTAKE_SPEED_PERCENT = 53;
@@ -42,15 +48,20 @@ public class RoboInit {
         intake2 = hardwareMap.get(DcMotorEx.class, "intake2");
         outtake = hardwareMap.get(DcMotorEx.class, "outtake");
 
-        brake = hardwareMap.get(Servo.class, "brake");
+        brake = hardwareMap.get(Servo.class, "brake");//e5
        // kicker = hardwareMap.get(CRServo.class, "kick");
-        turret = hardwareMap.get(Servo.class, "turretAim");
-        gate = hardwareMap.get(Servo.class, "gate");
+        turretRight = hardwareMap.get(Servo.class, TURRET_RIGHT_NAME);
+        turretLeft = hardwareMap.get(Servo.class, TURRET_LEFT_NAME);
+        hood = hardwareMap.get(Servo.class, HOOD_NAME);
+        turret = turretRight;
+        gate = hardwareMap.get(Servo.class, "gate");//c4
         flowerBar = getFlowerBar(hardwareMap);
     }
 
     public static Servo getFlowerBar(HardwareMap hardwareMap) {
-        Servo servo = hardwareMap.tryGet(Servo.class, "flowerBar");
-        return servo != null ? servo : hardwareMap.get(Servo.class, "flower");
+        Servo servo = hardwareMap.tryGet(Servo.class, "flower");//c0
+        return servo != null ? servo : hardwareMap.get(Servo.class, "flowerBar");
     }
 }
+
+

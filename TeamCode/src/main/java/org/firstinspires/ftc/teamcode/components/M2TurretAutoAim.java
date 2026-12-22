@@ -31,8 +31,7 @@ public class M2TurretAutoAim {
 
     private static final int PWM_MIN = 500;
     private static final int PWM_MAX = 2500;
-    private static final double DEGREES_PER_SERVO_TRAVEL = 355.0; // Estimated mounted travel; previously 360.0.
-
+    private static final double DEGREES_PER_SERVO_TRAVEL = 355.0;
     // Lower commands move right. The startup aim and chassis forward are separate.
     private static final double FORWARD_SERVO_POSITION = 0.320;
     private static final double FRONT_LOCK_SERVO_POSITION = FORWARD_SERVO_POSITION; //Just locks the turret forward with powr
