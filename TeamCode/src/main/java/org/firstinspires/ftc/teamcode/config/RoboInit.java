@@ -19,8 +19,7 @@ public class RoboInit {
     public DcMotorEx intake2;
 
     public Servo brake;
-    public Servo TR;
-    public Servo TL;
+    public Servo turretAim;
     public CRServo kicker;
     public Servo turret;
 
@@ -49,8 +48,8 @@ public class RoboInit {
         outtake2 = hardwareMap.get(DcMotorEx.class, "outtake2");
         brake = hardwareMap.get(Servo.class, "brake");
        // kicker = hardwareMap.get(CRServo.class, "kick");
-        TR = hardwareMap.get(Servo.class, "TR");
-        TL = hardwareMap.get(Servo.class, "TL");
+
+        turret = hardwareMap.get(Servo.class, "turret Aim");
         gate = hardwareMap.get(Servo.class, "gate");
         flowerBar = getFlowerBar(hardwareMap);
     }
