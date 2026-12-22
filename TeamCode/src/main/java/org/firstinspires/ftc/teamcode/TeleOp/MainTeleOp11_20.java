@@ -24,7 +24,7 @@ public class MainTeleOp11_20 extends LinearOpMode {
     @Override
     public void runOpMode() {
 
-        RoboInit robot = new RoboInit(hardwareMap);+
+        RoboInit robot = new RoboInit(hardwareMap);
         robot.outtake.setDirection(DcMotorSimple.Direction.REVERSE);
         robot.outtake2.setDirection(DcMotorSimple.Direction.REVERSE);
 
