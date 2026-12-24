@@ -14,7 +14,7 @@ import org.firstinspires.ftc.teamcode.components.Shooter;
 import org.firstinspires.ftc.teamcode.components.Turret;
 import org.firstinspires.ftc.teamcode.config.RobotConstants;
 import org.firstinspires.ftc.teamcode.config.RobotHardware;
-import org.firstinspires.ftc.teamcode.pedroPathing.BioBuzzConstants;
+import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 
 /*
  * 1HB: shoot the preload, sweep the garden, cross the field.
@@ -61,7 +61,7 @@ public class OneHB extends OpMode {
         turret.init();          // limp while RobotConstants.Turret.ENABLED = false
         shooter.setSpeedPercent(RobotConstants.Auto.SHOOTER_SPEED_PERCENT);
 
-        follower = BioBuzzConstants.createFollower(hardwareMap);
+        follower = Constants.createFollower(hardwareMap);
         follower.setStartingPose(start);
         sweep = follower.pathBuilder()
                 .addPath(new BezierLine(start, gardenEnd))

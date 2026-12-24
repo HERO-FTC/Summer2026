@@ -6,7 +6,7 @@ import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
-import org.firstinspires.ftc.teamcode.pedroPathing.BioBuzzConstants;
+import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 import org.firstinspires.ftc.teamcode.config.RobotConstants;
 
 /*
@@ -15,7 +15,7 @@ import org.firstinspires.ftc.teamcode.config.RobotConstants;
  *  Where the robot is on the field: X, Y (inches) and heading (degrees), read from
  *  the goBILDA Pinpoint through Pedro Pathing's own PinpointLocalizer.
  *
- *  Settings come from pedroPathing/BioBuzzConstants.localizerConstants (config name,
+ *  Settings come from pedroPathing/Constants.localizerConstants (config name,
  *  pod offsets, encoder directions, pod type): the SAME object the autos use, so the
  *  numbers here match the autos exactly. Nothing is re-typed in this file.
  *  The start pose and calibration timeout are in RobotConstants.Pinpoint.
@@ -50,7 +50,7 @@ public class Pinpoint {
     private GoBildaPinpointDriver.DeviceStatus status;
 
     public Pinpoint(HardwareMap hardwareMap) {
-        configName = BioBuzzConstants.localizerConstants.hardwareMapName;
+        configName = Constants.localizerConstants.hardwareMapName;
 
         GoBildaPinpointDriver d = hardwareMap.tryGet(GoBildaPinpointDriver.class, configName);
         PinpointLocalizer l = null;
@@ -59,7 +59,7 @@ public class Pinpoint {
             problem = "NOT FOUND in config (\"" + configName + "\")";
         } else {
             try {
-                l = new PinpointLocalizer(hardwareMap, BioBuzzConstants.localizerConstants);
+                l = new PinpointLocalizer(hardwareMap, Constants.localizerConstants);
             } catch (RuntimeException e) {
                 problem = "failed to start: " + e.getMessage();
                 d = null;

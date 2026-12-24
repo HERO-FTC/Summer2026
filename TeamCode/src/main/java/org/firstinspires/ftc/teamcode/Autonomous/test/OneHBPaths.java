@@ -12,7 +12,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.teamcode.components.Intake;
 import org.firstinspires.ftc.teamcode.config.RobotConstants;
 import org.firstinspires.ftc.teamcode.config.RobotHardware;
-import org.firstinspires.ftc.teamcode.pedroPathing.BioBuzzConstants;
+import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 
 /*
  * 1HB Paths (2026-12-24): drives ONLY the OneHB paths, to test driving on its own.
@@ -47,7 +47,7 @@ public class OneHBPaths extends OpMode {
         intake = new Intake(hw);
         intake.init();              // motors at 0; flower bar UP is sent after PLAY
 
-        follower = BioBuzzConstants.createFollower(hardwareMap);
+        follower = Constants.createFollower(hardwareMap);
         follower.setStartingPose(start);
         sweep = follower.pathBuilder()
                 .addPath(new BezierLine(start, gardenEnd))

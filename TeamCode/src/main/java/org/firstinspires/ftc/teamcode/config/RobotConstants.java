@@ -191,7 +191,7 @@ public final class RobotConstants {
     //  PINPOINT  (robot position on the field)
     //  The Pinpoint's own settings (config name "pinpoint", pod offsets, encoder
     //  directions, pod type) are NOT here. They come from
-    //  pedroPathing/BioBuzzConstants.localizerConstants, the same values the autos use,
+    //  pedroPathing/Constants.localizerConstants, the same values the autos use,
     //  so TeleOp and the autos read the field in identical coordinates.
     //
     //  Coordinates are Pedro's: inches from the start corner, heading in degrees,
