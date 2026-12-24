@@ -22,13 +22,13 @@ import org.firstinspires.ftc.teamcode.pedroPathing.BioBuzzConstants;
 public class HighBlueStraightGardenSweep extends OpMode {
     private static final double AUTO_LIMIT_SECONDS = 30.0;
     private static final double PARK_DEADLINE_SECONDS = 27.0;
+    private static final double FLOWER_BAR_DOWN = 0.40;
     private static final double SWEEP_POWER = 0.42;
     private static final double CROSSING_POWER = 1.0;
     private static final double LOW_SCORE_APPROACH_POWER = 0.57;
     private static final double LOW_SCORE_SLOWDOWN_INCHES = 14.0;
     private static final double LOW_SCORE_SETTLE_TIMEOUT_MS = 850;
     private static final double END_TIMEOUT_MS = 500;
-    private static final double OPENING_SPINUP_SECONDS = 4.5;
     private static final double GARDEN_HOLD_SECONDS = 1.0;
     private static final double LOW_SIDE_TURRET_POSITION = 0.52;
     private static final double HIGH_SIDE_TURRET_POSITION = 0.98;
@@ -58,6 +58,7 @@ public class HighBlueStraightGardenSweep extends OpMode {
     private Pose parkPose;
     private final ElapsedTime autoTimer = new ElapsedTime();
     private final ElapsedTime shotTimer = new ElapsedTime();
+    private final ElapsedTime flywheelTimer = new ElapsedTime();
     private final ElapsedTime settleTimer = new ElapsedTime();
     private final ElapsedTime followThroughTimer = new ElapsedTime();
     private boolean followingThrough;
@@ -67,8 +68,8 @@ public class HighBlueStraightGardenSweep extends OpMode {
     public void init() {
         robot = new RoboInit(hardwareMap);
         intake = new IntakeSubsystemV2(robot, hardwareMap);
-        outtake = new ShooterTurretSubsystemV2(robot);
-        outtake.flowerServoDown();
+        outtake = new ShooterTurretSubsystemV2(robot, RoboInit.AUTO_OUTTAKE_SPEED_PERCENT);
+        robot.flowerBar.setPosition(RoboInit.FLOWER_BAR_AUTO_INIT_POSITION);
         robot.outtake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         outtake.setBrake(false);
         stopMechanisms();
@@ -139,12 +140,14 @@ public class HighBlueStraightGardenSweep extends OpMode {
         autoTimer.reset();
         robot.turret.setPosition(0.20);
         phase = Phase.OPENING_SPINUP;
-        outtake.startFlywheel();
+        outtake.startFlywheelWithBoost();
+        flywheelTimer.reset();
         shotTimer.reset();
     }
 
     @Override
     public void loop() {
+        outtake.updateFlywheelSpinup();
         double elapsed = autoTimer.seconds();
         if (elapsed >= AUTO_LIMIT_SECONDS) {
             if (phase != Phase.TIMED_OUT) {
@@ -167,13 +170,17 @@ public class HighBlueStraightGardenSweep extends OpMode {
         if (followingThrough && followThroughTimer.seconds() >= FOLLOW_THROUGH_SECONDS) {
             stopOuttake();
         }
+        if (phase == Phase.OPENING_SPINUP && flywheelTimer.seconds() >= RoboInit.AUTO_INTAKE_START_SECONDS) {
+            intake.run(1.0);
+            intake.updateIntake2(false, 1.0);
+        }
         if (phase == Phase.OPENING_SPINUP && flywheelReady()) {
             beginFeed(Phase.OPENING_FEED);
         } else if (phase == Phase.OPENING_FEED && shotTimer.seconds() >= FEED_SECONDS) {
             stopOuttake();
-            outtake.flowerServoDown();
+            robot.flowerBar.setPosition(FLOWER_BAR_DOWN);
             startCollection();
-            follower.followPath(sweep, SWEEP_POWER, true);
+            follower.followPath(sweep, RoboInit.AUTO_GARDEN_PICKUP_POWER, true);
             phase = Phase.SWEEPING;
         } else if (phase == Phase.SWEEPING && !follower.isBusy()) {
             stopIntake();
@@ -182,8 +189,10 @@ public class HighBlueStraightGardenSweep extends OpMode {
         } else if (phase == Phase.HOLDING_AT_GARDEN
                 && shotTimer.seconds() >= GARDEN_HOLD_SECONDS) {
             robot.turret.setPosition(LOW_SIDE_TURRET_POSITION);
+            outtake.setSpeedPercent(RoboInit.AUTO_SECOND_SHOT_SPEED_PERCENT);
             outtake.startFlywheel();
-            outtake.flowerServoDown();
+            flywheelTimer.reset();
+            robot.flowerBar.setPosition(FLOWER_BAR_DOWN);
             follower.followPath(crossToLowSide, CROSSING_POWER, true);
             phase = Phase.CROSSING_TO_LOW_SIDE;
         } else if (phase == Phase.CROSSING_TO_LOW_SIDE && !follower.isBusy()) {
@@ -199,9 +208,9 @@ public class HighBlueStraightGardenSweep extends OpMode {
             }
             boolean tagSeen = seesBlueTag();
             telemetry.addData("Blue tag seen", tagSeen);
-            if (tagSeen && settleTimer.seconds() >= SECOND_SHOT_SETTLE_SECONDS) {
+            if (tagSeen && settleTimer.seconds() >= SECOND_SHOT_SETTLE_SECONDS && flywheelReady()) {
                 beginFeed(Phase.FINAL_FEED);
-            } else if (shotTimer.seconds() >= SECOND_SHOT_TIMEOUT_SECONDS) {
+            } else if (shotTimer.seconds() >= SECOND_SHOT_TIMEOUT_SECONDS && flywheelReady()) {
                 stopMechanisms();
                 startFinalMove();
                 telemetry.log().add("Second shot skipped: blue tag or settled pose unavailable");
@@ -211,30 +220,33 @@ public class HighBlueStraightGardenSweep extends OpMode {
             startFinalMove();
         }
         if (phase == Phase.MOVING_TO_FINAL_POSE && !follower.isBusy()) {
-            outtake.flowerServoUp();
+            robot.flowerBar.setPosition(RoboInit.FLOWER_BAR_AUTO_INIT_POSITION);
             robot.turret.setPosition(HIGH_SIDE_TURRET_POSITION);
             followingThrough = false;
+            outtake.setSpeedPercent(RoboInit.AUTO_OUTTAKE_SPEED_PERCENT);
             outtake.startFlywheel();
+            flywheelTimer.reset();
             shotTimer.reset();
             follower.followPath(returnHigh, CROSSING_POWER, true);
             phase = Phase.RETURNING_HIGH;
-        } else if (phase == Phase.RETURNING_HIGH && !follower.isBusy()) {
+        } else if (phase == Phase.RETURNING_HIGH && !follower.isBusy() && flywheelReady()) {
             beginFeed(Phase.HIGH_FEED);
         } else if (phase == Phase.HIGH_FEED && shotTimer.seconds() >= FEED_SECONDS) {
             stopOuttake();
             startCollection();
-            outtake.flowerServoDown();
+            robot.flowerBar.setPosition(FLOWER_BAR_DOWN);
             follower.followPath(collectEastFlower, SWEEP_POWER, true);
             phase = Phase.COLLECTING_EAST_FLOWER;
         } else if (phase == Phase.COLLECTING_EAST_FLOWER && !follower.isBusy()) {
             stopIntake();
-            outtake.flowerServoUp();
+            robot.flowerBar.setPosition(RoboInit.FLOWER_BAR_AUTO_INIT_POSITION);
             robot.turret.setPosition(HIGH_SIDE_TURRET_POSITION);
             outtake.startFlywheel();
+            flywheelTimer.reset();
             shotTimer.reset();
             follower.followPath(returnWithFlower, CROSSING_POWER, true);
             phase = Phase.RETURNING_WITH_FLOWER;
-        } else if (phase == Phase.RETURNING_WITH_FLOWER && !follower.isBusy()) {
+        } else if (phase == Phase.RETURNING_WITH_FLOWER && !follower.isBusy() && flywheelReady()) {
             beginFeed(Phase.LAST_HIGH_FEED);
         } else if (phase == Phase.LAST_HIGH_FEED && shotTimer.seconds() >= FEED_SECONDS) {
             beginFollowThrough();
@@ -310,7 +322,7 @@ public class HighBlueStraightGardenSweep extends OpMode {
 
     private void startDeadlinePark() {
         stopMechanisms();
-        outtake.flowerServoUp();
+        robot.flowerBar.setPosition(RoboInit.FLOWER_BAR_AUTO_INIT_POSITION);
         Pose current = follower.getPose();
         double distance = Math.hypot(current.getX() - parkPose.getX(), current.getY() - parkPose.getY());
         if (distance <= SECOND_SHOT_POSITION_TOLERANCE_INCHES) {
@@ -352,8 +364,7 @@ public class HighBlueStraightGardenSweep extends OpMode {
     }
 
     private boolean flywheelReady() {
-        return outtake.getOuttakeRPM() >= 0.95 * outtake.getTargetRPM()
-                || shotTimer.seconds() >= OPENING_SPINUP_SECONDS;
+        return flywheelTimer.seconds() >= RoboInit.AUTO_OUTTAKE_SPINUP_SECONDS;
     }
 
     private void beginFollowThrough() {

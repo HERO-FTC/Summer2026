@@ -19,8 +19,6 @@ import org.firstinspires.ftc.teamcode.pedroPathing.BioBuzzConstants;
 public class OneHR extends OpMode {
     private static final double AUTO_LIMIT_SECONDS = 30.0;
     private static final double TURRET_POSITION = 0.97;
-    private static final double FLOWER_BAR_UP = 0.12;
-    private static final double SPINUP_TIMEOUT_SECONDS = 4.5;
     private static final double FEED_SECONDS = 1.0;
     private static final double GARDEN_HOLD_SECONDS = 1.0;
     private static final double DRIVE_POWER = 0.90;
@@ -43,9 +41,9 @@ public class OneHR extends OpMode {
     public void init() {
         RoboInit robot = new RoboInit(hardwareMap);
         intake = new IntakeSubsystemV2(robot, hardwareMap);
-        outtake = new ShooterTurretSubsystemV2(robot);
+        outtake = new ShooterTurretSubsystemV2(robot, RoboInit.AUTO_OUTTAKE_SPEED_PERCENT);
+        robot.flowerBar.setPosition(RoboInit.FLOWER_BAR_AUTO_INIT_POSITION);
         robot.turret.setPosition(TURRET_POSITION);
-        robot.flowerBar.setPosition(FLOWER_BAR_UP);
         robot.outtake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         outtake.setBrake(false);
         stopMechanisms();
@@ -75,14 +73,13 @@ public class OneHR extends OpMode {
     public void start() {
         autoTimer.reset();
         phaseTimer.reset();
-        intake.run(1.0);
-        intake.updateIntake2(false, 1.0);
-        outtake.startFlywheel();
+        outtake.startFlywheelWithBoost();
         phase = Phase.SPINUP;
     }
 
     @Override
     public void loop() {
+        outtake.updateFlywheelSpinup();
         if (phase == Phase.FINISHED || phase == Phase.TIMED_OUT) {
             return;
         }
@@ -104,8 +101,11 @@ public class OneHR extends OpMode {
     private void advancePhase() {
         switch (phase) {
             case SPINUP:
-                if (outtake.getOuttakeRPM() >= 0.95 * outtake.getTargetRPM()
-                        || phaseTimer.seconds() >= SPINUP_TIMEOUT_SECONDS) {
+                if (phaseTimer.seconds() >= RoboInit.AUTO_INTAKE_START_SECONDS) {
+                    intake.run(1.0);
+                    intake.updateIntake2(false, 1.0);
+                }
+                if (phaseTimer.seconds() >= RoboInit.AUTO_OUTTAKE_SPINUP_SECONDS) {
                     outtake.setStopper(true);
                     intake.updateIntake2(true, 1.0);
                     phaseTimer.reset();
@@ -117,7 +117,7 @@ public class OneHR extends OpMode {
                     outtake.setStopper(false);
                     outtake.stopFlywheel();
                     intake.updateIntake2(false, 1.0);
-                    follower.followPath(sweep, DRIVE_POWER, true);
+                    follower.followPath(sweep, RoboInit.AUTO_GARDEN_PICKUP_POWER, true);
                     phase = Phase.SWEEPING;
                 }
                 break;

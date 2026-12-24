@@ -20,12 +20,12 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
 public class Constants {
     public static FollowerConstants followerConstants = new FollowerConstants()
-            .mass(12.7006)//weigh ths robot
+            .mass(14.96854821) // Robot measured at 33 lb.
             .forwardZeroPowerAcceleration(-32.857639833951204)
             .lateralZeroPowerAcceleration(-49.21053609166029)
-            .translationalPIDFCoefficients(new PIDFCoefficients(0.09,0,0.01,0.01))
-            .headingPIDFCoefficients(new PIDFCoefficients(1.2,0,0.01,0.002))
-            .drivePIDFCoefficients(new FilteredPIDFCoefficients(0.025,0,0.0001,0.6,0.02))
+            .translationalPIDFCoefficients(new PIDFCoefficients(0.108, 0, 0.015, 0.01))
+            .headingPIDFCoefficients(new PIDFCoefficients(0.96, 0, 0.02, 0.002))
+            .drivePIDFCoefficients(new FilteredPIDFCoefficients(0.03, 0, 0.00005, 0.6, 0.02))
             .centripetalScaling(0.000001)
             ;
     public static MecanumConstants driveConstants = new MecanumConstants()
@@ -44,8 +44,8 @@ public class Constants {
 
 
     public static PinpointConstants localizerConstants = new PinpointConstants()
-            .forwardPodY(-4.75)
-            .strafePodX(2.5)
+            .forwardPodY(-4.72)
+            .strafePodX(4.54)
             .distanceUnit(DistanceUnit.INCH)
             .hardwareMapName("pinpoint")
             .encoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD)
