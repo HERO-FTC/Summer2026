@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.ppturret;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.geometry.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
@@ -30,6 +31,7 @@ import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
  * Gamepad 1 B: set the turret's current direction as 0 (do this with the turret pointing forward).
  *              The turret is also set to 0 automatically when the OpMode starts.
  */
+@Disabled
 @TeleOp(name = "PPTurretMain")
 public class ppturretmain extends LinearOpMode {
 

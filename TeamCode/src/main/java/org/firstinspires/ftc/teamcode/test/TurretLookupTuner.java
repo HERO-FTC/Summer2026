@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.test;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.components.DriveSystemV2;
@@ -61,6 +62,7 @@ import static org.firstinspires.ftc.teamcode.config.TurretLookupConstants.*;
  *  flywheel speed / shooter angle (ShooterTurretSubsystemV2), not this table.
  * =====================================================================================
  */
+@Disabled
 @TeleOp(name = "Turret Lookup Tuner")
 public class TurretLookupTuner extends LinearOpMode {
 

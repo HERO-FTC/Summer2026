@@ -1,6 +1,7 @@
 
 package org.firstinspires.ftc.teamcode.localization;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Servo;
@@ -14,6 +15,7 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 
 import java.util.List;
 
+@Disabled
 @TeleOp(name = "Blue Cluster Auto Aim", group = "Turret")
 public class BlueClusterAutoAim extends OpMode {
 

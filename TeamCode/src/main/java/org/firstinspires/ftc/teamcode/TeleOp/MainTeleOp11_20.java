@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.TeleOp;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
@@ -9,6 +10,7 @@ import org.firstinspires.ftc.teamcode.components.DriveSystemV2;
 import org.firstinspires.ftc.teamcode.components.ShooterTurretSubsystemV2;
 import org.firstinspires.ftc.teamcode.config.RoboInit;
 
+@Disabled
 @TeleOp(name = "-BioBuzzTeleOpNEW", group = "Competition")
 public class MainTeleOp11_20 extends LinearOpMode {
     private static final double TURRET_FRONT = 0.21;
