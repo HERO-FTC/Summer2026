@@ -7,18 +7,29 @@ import com.pedropathing.geometry.Pose;
 import com.pedropathing.paths.PathChain;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
-import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-import org.firstinspires.ftc.teamcode.components.IntakeSubsystemV2;
-import org.firstinspires.ftc.teamcode.components.ShooterTurretSubsystemV2;
-import org.firstinspires.ftc.teamcode.config.RoboInit;
+import org.firstinspires.ftc.teamcode.components.Intake;
+import org.firstinspires.ftc.teamcode.components.Shooter;
+import org.firstinspires.ftc.teamcode.components.Turret;
+import org.firstinspires.ftc.teamcode.config.RobotConstants;
+import org.firstinspires.ftc.teamcode.config.RobotHardware;
 import org.firstinspires.ftc.teamcode.pedroPathing.BioBuzzConstants;
 
+/*
+ * 1HB: shoot the preload, sweep the garden, cross the field.
+ *
+ * Ported to V3 on 2026-12-24 (was RoboInit + IntakeSubsystemV2 + ShooterTurretSubsystemV2):
+ *  - Uses RobotHardware + components Intake / Shooter / Turret, and RobotConstants.Auto.
+ *  - No servo moves in INIT. Gate, hood, brake and flower bar get their first command
+ *    after PLAY (flower bar stays UP). Turret stays limp while RobotConstants.Turret.ENABLED
+ *    is false.
+ *  - No flywheel "boost"; the flywheel spins up under velocity control for SPINUP_SECONDS.
+ *  - V3 parts move hardware only in update(), so loop() calls them every time.
+ */
 @Autonomous(name = "1HB", group = "Pedro Pathing")
 public class OneHB extends OpMode {
     private static final double AUTO_LIMIT_SECONDS = 30.0;
-    private static final double TURRET_POSITION = 0.95;
     private static final double FEED_SECONDS = 1.0;
     private static final double GARDEN_HOLD_SECONDS = 1.0;
     private static final double DRIVE_POWER = 0.90;
@@ -31,22 +42,24 @@ public class OneHB extends OpMode {
     private final ElapsedTime autoTimer = new ElapsedTime();
     private final ElapsedTime phaseTimer = new ElapsedTime();
     private Follower follower;
-    private IntakeSubsystemV2 intake;
-    private ShooterTurretSubsystemV2 outtake;
+    private RobotHardware hw;
+    private Intake intake;
+    private Shooter shooter;
+    private Turret turret;
     private PathChain sweep;
     private PathChain crossing;
     private Phase phase = Phase.READY;
 
     @Override
     public void init() {
-        RoboInit robot = new RoboInit(hardwareMap);
-        intake = new IntakeSubsystemV2(robot, hardwareMap);
-        outtake = new ShooterTurretSubsystemV2(robot, RoboInit.AUTO_OUTTAKE_SPEED_PERCENT);
-        robot.flowerBar.setPosition(RoboInit.FLOWER_BAR_AUTO_INIT_POSITION);
-        robot.turret.setPosition(TURRET_POSITION);
-        robot.outtake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        outtake.setBrake(false);
-        stopMechanisms();
+        hw = new RobotHardware(hardwareMap);
+        intake = new Intake(hw);
+        shooter = new Shooter(hw);
+        turret = new Turret(hw);
+        intake.init();          // motors stopped; flower bar UP is sent after PLAY
+        shooter.init();         // flywheel stopped; gate closed, brake off, hood default after PLAY
+        turret.init();          // limp while RobotConstants.Turret.ENABLED = false
+        shooter.setSpeedPercent(RobotConstants.Auto.SHOOTER_SPEED_PERCENT);
 
         follower = BioBuzzConstants.createFollower(hardwareMap);
         follower.setStartingPose(start);
@@ -66,6 +79,7 @@ public class OneHB extends OpMode {
     public void init_loop() {
         follower.update();
         telemetry.addData("1HB pose", follower.getPose());
+        hw.addTelemetry(telemetry);     // lists any missing devices
         telemetry.update();
     }
 
@@ -73,51 +87,55 @@ public class OneHB extends OpMode {
     public void start() {
         autoTimer.reset();
         phaseTimer.reset();
-        outtake.startFlywheelWithBoost();
+        shooter.setFlywheelOn(true);
         phase = Phase.SPINUP;
     }
 
     @Override
     public void loop() {
-        outtake.updateFlywheelSpinup();
-        if (phase == Phase.FINISHED || phase == Phase.TIMED_OUT) {
-            return;
+        hw.clearBulkCache();
+
+        if (phase != Phase.FINISHED && phase != Phase.TIMED_OUT) {
+            if (autoTimer.seconds() >= AUTO_LIMIT_SECONDS) {
+                finish(Phase.TIMED_OUT);
+            } else {
+                follower.update();
+                advancePhase();
+            }
         }
 
-        if (autoTimer.seconds() >= AUTO_LIMIT_SECONDS) {
-            finish(Phase.TIMED_OUT);
-        } else {
-            follower.update();
-            advancePhase();
-        }
+        // Send this loop's commands to the hardware.
+        shooter.update();
+        intake.update();
+        turret.update();
 
         telemetry.addData("1HB", phase);
         telemetry.addData("Pose", follower.getPose());
-        telemetry.addData("Outtake RPM", "%.0f / %.0f",
-                outtake.getOuttakeRPM(), outtake.getTargetRPM());
+        telemetry.addData("Shooter RPM", "top %.0f / bottom %.0f  (target %.0f)",
+                shooter.getRpmTop(), shooter.getRpmBottom(), shooter.getTargetRpm());
+        intake.addTelemetry(telemetry);
         telemetry.update();
     }
 
     private void advancePhase() {
         switch (phase) {
             case SPINUP:
-                if (phaseTimer.seconds() >= RoboInit.AUTO_INTAKE_START_SECONDS) {
-                    intake.run(1.0);
-                    intake.updateIntake2(false, 1.0);
+                if (phaseTimer.seconds() >= RobotConstants.Auto.INTAKE_START_SECONDS) {
+                    intake.setMode(Intake.Mode.COLLECT);     // intake 0.99, intake2 20%
                 }
-                if (phaseTimer.seconds() >= RoboInit.AUTO_OUTTAKE_SPINUP_SECONDS) {
-                    outtake.setStopper(true);
-                    intake.updateIntake2(true, 1.0);
+                if (phaseTimer.seconds() >= RobotConstants.Auto.SPINUP_SECONDS) {
+                    shooter.setGateOpen(true);
+                    intake.setFeeding(true);                 // intake2 full power
                     phaseTimer.reset();
                     phase = Phase.PRELOAD_FEED;
                 }
                 break;
             case PRELOAD_FEED:
                 if (phaseTimer.seconds() >= FEED_SECONDS) {
-                    outtake.setStopper(false);
-                    outtake.stopFlywheel();
-                    intake.updateIntake2(false, 1.0);
-                    follower.followPath(sweep, RoboInit.AUTO_GARDEN_PICKUP_POWER, true);
+                    shooter.setGateOpen(false);
+                    shooter.setFlywheelOn(false);
+                    intake.setFeeding(false);                // keep collecting during the sweep
+                    follower.followPath(sweep, RobotConstants.Auto.GARDEN_PICKUP_POWER, true);
                     phase = Phase.SWEEPING;
                 }
                 break;
@@ -149,13 +167,9 @@ public class OneHB extends OpMode {
     }
 
     private void stopMechanisms() {
-        if (outtake != null) {
-            outtake.setStopper(false);
-            outtake.stopFlywheel();
-        }
-        if (intake != null) {
-            intake.stop();
-        }
+        if (shooter != null) shooter.stop();    // flywheel off, gate closed, brake released
+        if (intake != null) intake.stop();      // both motors off, flower bar UP
+        if (turret != null) turret.stop();
     }
 
     @Override
