@@ -157,32 +157,43 @@ public final class RobotConstants {
     // =================================================================================
     public static final class Turret {
         /** Presets are tr (turret servo RIGHT) positions; tl (LEFT) is worked out from them. */
-        public static final double FRONT = 0.21;
-        public static final double LEFT  = 0.97;
-        public static final double RIGHT = 0.04;
-        public static final double DOWN  = 0.78;
+        // 2026-12-25: pinions re-meshed so BOTH servos point the turret forward at 0.50.
+        // Both: 0 = right (clockwise, about 80 deg), 1 = left (anticlockwise, about 80 deg).
+        // 2026-12-25 measured with both pinions engaged (V3 Turret Servo Tuner, BOTH mode):
+        //   FRONT 0.50 = straight ahead, LEFT 0.77 = about 45 deg left,
+        //   RIGHT 0.20 = about 45 deg right, DOWN 0.99 = about 80 deg left (end of range,
+        //   0.01 short of it so neither servo is pushed against its limit).
+        public static final double FRONT = 0.50;
+        public static final double LEFT  = 0.77;
+        public static final double RIGHT = 0.20;
+        public static final double DOWN  = 0.99;
 
         /** Each stick nudge moves the turret this much. */
         public static final double NUDGE_STEP = 0.02;
 
         /**
-         * tl faces tr, so it gets the mirrored command: tl = 1 - tr.
-         * e.g. FRONT 0.21 -> tr at 0.21, tl at 0.79 (+ TL_OFFSET).
+         * true:  tl = 1 - tr + TL_OFFSET  (servos turn opposite ways)
+         * false: tl = tr + TL_OFFSET      (same way)
+         * 2026-12-25: measured on the robot, both servos turn the SAME way (0 = right,
+         * 1 = left), so false.
          */
-        public static final boolean TL_MIRRORED = true;
+        public static final boolean TL_MIRRORED = false;
         /**
          * Small correction added to tl's command if it sits slightly off from tr at the
          * same turret angle (e.g. 0.01). Keeps the two from fighting. CHECK on the robot
          * with the V3 Turret Servo Tuner.
+         * 2026-12-25: -0.005, measured with both pinions engaged (V3 Turret Servo Tuner,
+         * BOTH mode): quietest at tr 0.40, 0.50 and 0.60, same offset at all three.
          */
-        public static final double TL_OFFSET = 0.01;
+        public static final double TL_OFFSET = -0.005;
 
         /**
          * 2026-12-22: turret servos OFF in the V3 TeleOp until they are tuned with the
          * V3 Turret Servo Tuner. false = tr and tl get no signal (limp) and the turret
          * buttons do nothing. Set back to true once the values above are tuned.
+         * 2026-12-25: tuned (TL_MIRRORED false, TL_OFFSET -0.005, presets set): ON.
          */
-        public static final boolean ENABLED = false;
+        public static final boolean ENABLED = true;
 
         private Turret() {}
     }

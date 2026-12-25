@@ -40,7 +40,7 @@ import org.firstinspires.ftc.teamcode.config.RobotHardware;
  *                         No flywheel-speed check for now (shooting rule commented out)
  *    right trigger (hold) flower bar engaged (Intake)
  *    right bumper         brake on / off (by hand)
- *    B (Circle)           NEW: auto-brake on / off (brake whenever the gate is open)
+ *    B (Circle)           (unused) auto-brake commented out 2026-12-24
  *    dpad up/left/right/down   turret FRONT / LEFT / RIGHT / DOWN
  *    right stick X        nudge turret
  *    left stick up/down   NEW: hood one step up / down (hold to repeat)
@@ -93,7 +93,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
             telemetry.addLine("BioBuzz TeleOp V3 ready");
             hw.addTelemetry(telemetry);
             pinpoint.addTelemetry(telemetry);
-            telemetry.addLine("GP2: A intake, Y reverse, X flywheel, LT shoot, B auto-brake");
+            telemetry.addLine("GP2: A intake, Y reverse, X flywheel, LT shoot, RB brake");
             telemetry.update();
         }
         if (isStopRequested()) return;
@@ -118,7 +118,8 @@ public class BioBuzzTeleOp extends LinearOpMode {
                 if (g2A.pressed(gamepad2.a || gamepad2.cross))     intake.toggleCollect();
                 if (g2Y.pressed(gamepad2.y || gamepad2.triangle))  intake.toggleReverse();
                 if (g2X.pressed(gamepad2.x || gamepad2.square))    shooter.toggleFlywheel();
-                if (g2B.pressed(gamepad2.b || gamepad2.circle))    shooter.toggleAutoBrake();
+                // Auto-brake commented out 2026-12-24 (brake is by hand only, RB):
+                // if (g2B.pressed(gamepad2.b || gamepad2.circle))    shooter.toggleAutoBrake();
                 if (g2Rb.pressed(gamepad2.right_bumper))           shooter.toggleBrake();
 
                 intake.setFlowerEngaged(gamepad2.right_trigger > Controls.TRIGGER_PRESSED);

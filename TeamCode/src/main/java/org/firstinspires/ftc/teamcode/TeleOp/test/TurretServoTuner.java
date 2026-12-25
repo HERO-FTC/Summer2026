@@ -17,14 +17,16 @@ import java.util.Locale;
  * =====================================================================================
  *  TurretServoTuner  (v3 test)        Driver Station: "V3 Turret Servo Tuner"
  *  See how the two turret servos, tr (turret servo RIGHT) and tl (turret servo LEFT),
- *  work ALONE and TOGETHER, and find the right mirror offset, before any auto-aim code.
+ *  work ALONE and TOGETHER, and find the right offset, before any auto-aim code.
  *
- *  Hardware: each servo has its own gear; both gears drive the turret gear. The servos
- *  face opposite ways, so for the same turret angle one value goes up while the other
- *  goes down:  tl = 1 - tr + offset   (RobotConstants.Turret.TL_OFFSET)
+ *  Hardware: each servo has its own gear; both gears drive the turret gear. In BOTH mode
+ *  tl follows tr by the rule in RobotConstants.Turret.TL_MIRRORED:
+ *    false (2026-12-25, measured):  tl = tr + offset       both: 0 = right, 0.50 = front, 1 = left
+ *    true:                          tl = 1 - tr + offset   (servos turn opposite ways)
+ *  offset starts at RobotConstants.Turret.TL_OFFSET.
  *
  *  ONE DRIVER, GAMEPAD 1
- *    Y              next mode:  BOTH OFF -> tr ONLY -> tl ONLY -> BOTH (mirrored)
+ *    Y              next mode:  BOTH OFF -> tr ONLY -> tl ONLY -> BOTH (tl follows tr)
  *    X              BOTH OFF right now (both servos go limp; use if they fight/strain)
  *    dpad up/down   +/- 0.01  on the servo being moved (BOTH: tr, tl follows)
  *    dpad right/left +/- 0.05
@@ -38,9 +40,10 @@ import java.util.Locale;
  *
  *  TESTS (write the turret angle next to each recorded line)
  *    1. tr ONLY: step 0 -> 1 by 0.05, record each step and where it hits a stop.
- *    2. tl ONLY: same. It should turn the turret the same amount, opposite direction.
- *    3. Compare: for the same turret angle, does tr + tl = 1 + offset at every
- *       angle? Same offset everywhere = simple mirror is right.
+ *    2. tl ONLY: same. It should turn the turret the same amount (same direction when
+ *       TL_MIRRORED is false).
+ *    3. Compare: for the same turret angle, is the difference (tl - tr, or tr + tl - 1
+ *       if mirrored) the same at every angle? Same everywhere = the simple rule is right.
  *    4. BOTH: at 3-4 positions, use the bumpers until the humming stops. Record each.
  *       Put the best offset in RobotConstants.Turret.TL_OFFSET.
  *
@@ -55,7 +58,7 @@ public class TurretServoTuner extends LinearOpMode {
         OFF("BOTH OFF (both limp)"),
         TR_ONLY("tr ONLY (tl limp)"),
         TL_ONLY("tl ONLY (tr limp)"),
-        BOTH("BOTH (tl mirrored)");
+        BOTH("BOTH (tl follows tr)");
 
         final String label;
         Mode(String label) { this.label = label; }
@@ -129,8 +132,10 @@ public class TurretServoTuner extends LinearOpMode {
 
                 // ---- Record ----
                 if (a.pressed(gamepad1.a || gamepad1.cross)) {
-                    String line = String.format(Locale.US, "#%d %s  tr %.3f  tl %.3f  off %.3f  (sum %.3f)",
-                            records.size() + 1, shortName(mode), pTr, pTl, offset, pTr + pTl);
+                    // measured offset at this spot: tl - tr (same way) or tr + tl - 1 (mirrored)
+                    double measured = RobotConstants.Turret.TL_MIRRORED ? pTr + pTl - 1.0 : pTl - pTr;
+                    String line = String.format(Locale.US, "#%d %s  tr %.3f  tl %.3f  off %.3f  (measured %.3f)",
+                            records.size() + 1, shortName(mode), pTr, pTl, offset, measured);
                     records.add(line);
                     RobotLog.ii("TurretTuner", line);
                 }
@@ -140,8 +145,8 @@ public class TurretServoTuner extends LinearOpMode {
                 telemetry.addData("tr (right)", "%.3f  %s", pTr, onOff(mode == Mode.TR_ONLY || mode == Mode.BOTH, sTr));
                 telemetry.addData("tl (left)", "%.3f  %s", pTl, onOff(mode == Mode.TL_ONLY || mode == Mode.BOTH, sTl));
                 telemetry.addData("Offset", "%.3f   (constants: %.3f)", offset, RobotConstants.Turret.TL_OFFSET);
-                telemetry.addData("Mirror check", "tl for this tr = %.3f, tr for this tl = %.3f",
-                        mirror(pTr), clamp01(1 - pTl + offset));
+                telemetry.addData("Rule check", "tl for this tr = %.3f, tr for this tl = %.3f",
+                        mirror(pTr), trFor(pTl));
                 telemetry.addLine("Y mode  X all off  dpad step  bumpers offset  B 0.50  A record");
                 int from = Math.max(0, records.size() - RECORDS_SHOWN);
                 for (int i = from; i < records.size(); i++) telemetry.addLine(records.get(i));
@@ -184,8 +189,18 @@ public class TurretServoTuner extends LinearOpMode {
         }
     }
 
+    /** tl's command for this tr value (follows RobotConstants.Turret.TL_MIRRORED). */
     private double mirror(double trValue) {
-        return clamp01(1.0 - trValue + offset);
+        return RobotConstants.Turret.TL_MIRRORED
+                ? clamp01(1.0 - trValue + offset)
+                : clamp01(trValue + offset);
+    }
+
+    /** tr's value that matches this tl value (the reverse of mirror()). */
+    private double trFor(double tlValue) {
+        return RobotConstants.Turret.TL_MIRRORED
+                ? clamp01(1.0 - tlValue + offset)
+                : clamp01(tlValue - offset);
     }
 
     private static String onOff(boolean on, Servo s) {
