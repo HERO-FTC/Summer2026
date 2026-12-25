@@ -69,8 +69,8 @@ public class IO extends LinearOpMode {
     // Pick the one that makes each mechanism move the right way for positive power.
     public static DcMotorSimple.Direction MOTOR_A_DIRECTION = DcMotorSimple.Direction.FORWARD;
     public static DcMotorSimple.Direction MOTOR_B_DIRECTION = DcMotorSimple.Direction.REVERSE;
-    public static DcMotorSimple.Direction MOTOR_C_DIRECTION = DcMotorSimple.Direction.FORWARD;
-    public static DcMotorSimple.Direction MOTOR_D_DIRECTION = DcMotorSimple.Direction.FORWARD;
+    public static DcMotorSimple.Direction MOTOR_C_DIRECTION = DcMotorSimple.Direction.REVERSE;   // 2026-12-25: same as RobotConstants
+    public static DcMotorSimple.Direction MOTOR_D_DIRECTION = DcMotorSimple.Direction.FORWARD;   // 2026-12-25: same as RobotConstants
 
     // ---- Stopper servo (the gate) ----
     // Same servo and positions as the V3 TeleOp: RobotConstants.Shooter GATE_OPEN /

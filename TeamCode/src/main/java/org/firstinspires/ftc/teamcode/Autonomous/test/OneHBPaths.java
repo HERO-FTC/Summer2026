@@ -11,6 +11,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.components.Intake;
 import org.firstinspires.ftc.teamcode.config.RobotConstants;
+import org.firstinspires.ftc.teamcode.config.PoseStorage;
 import org.firstinspires.ftc.teamcode.config.RobotHardware;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 
@@ -86,6 +87,7 @@ public class OneHBPaths extends OpMode {
                 finish(Phase.TIMED_OUT);
             } else {
                 follower.update();
+                savePose();                 // hand the pose to TeleOp (config/PoseStorage)
                 advancePhase();
             }
         }
@@ -128,8 +130,16 @@ public class OneHBPaths extends OpMode {
         phase = finalPhase;
     }
 
+    /** Save the follower's pose for the TeleOp that runs next (inches, degrees). */
+    private void savePose() {
+        if (follower == null) return;
+        Pose p = follower.getPose();
+        if (p != null) PoseStorage.save(p.getX(), p.getY(), Math.toDegrees(p.getHeading()), "1HB Paths");
+    }
+
     @Override
     public void stop() {
+        savePose();                         // final pose for TeleOp
         if (intake != null) intake.stop();      // motors off, flower bar UP
         if (follower != null) {
             follower.breakFollowing();

@@ -13,6 +13,7 @@ import org.firstinspires.ftc.teamcode.components.Intake;
 import org.firstinspires.ftc.teamcode.components.Shooter;
 import org.firstinspires.ftc.teamcode.components.Turret;
 import org.firstinspires.ftc.teamcode.config.RobotConstants;
+import org.firstinspires.ftc.teamcode.config.PoseStorage;
 import org.firstinspires.ftc.teamcode.config.RobotHardware;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 
@@ -100,6 +101,7 @@ public class OneHB extends OpMode {
                 finish(Phase.TIMED_OUT);
             } else {
                 follower.update();
+                savePose();                 // hand the pose to TeleOp (config/PoseStorage)
                 advancePhase();
             }
         }
@@ -172,8 +174,16 @@ public class OneHB extends OpMode {
         if (turret != null) turret.stop();
     }
 
+    /** Save the follower's pose for the TeleOp that runs next (inches, degrees). */
+    private void savePose() {
+        if (follower == null) return;
+        Pose p = follower.getPose();
+        if (p != null) PoseStorage.save(p.getX(), p.getY(), Math.toDegrees(p.getHeading()), "1HB");
+    }
+
     @Override
     public void stop() {
+        savePose();                         // final pose for TeleOp
         stopMechanisms();
         if (follower != null) {
             follower.breakFollowing();

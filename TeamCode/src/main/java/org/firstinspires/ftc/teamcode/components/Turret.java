@@ -114,6 +114,11 @@ public class Turret {
      * TURRET_STICK_NEUTRAL.
      */
     public void nudgeFromStick(double stickX) {
+        nudgeFromStick(stickX, NUDGE_STEP);
+    }
+
+    /** Same as nudgeFromStick(stickX), with a different step (e.g. 0.005 in the aim teacher). */
+    public void nudgeFromStick(double stickX, double step) {
         int dir = stickDirection;
         if (stickX >= Controls.TURRET_STICK_THRESHOLD)        dir = 1;
         else if (stickX <= -Controls.TURRET_STICK_THRESHOLD)  dir = -1;
@@ -122,13 +127,43 @@ public class Turret {
         long now = System.currentTimeMillis();
         if (dir != 0 && (dir != stickDirection || now >= nextNudgeMs)) {
             // stick right (+1) lowers the position, toward the RIGHT preset
-            setPosition(position - dir * NUDGE_STEP);
+            setPosition(position - dir * step);
             nextNudgeMs = now + Controls.TURRET_NUDGE_REPEAT_MS;
         }
         stickDirection = dir;
     }
 
     public double getPosition() { return position; }
+
+    // ---- Servo value <-> turret angle (measured table RobotConstants.Turret.ANGLE_TR / ANGLE_DEG) ----
+    // Degrees: 0 = robot front, + = left (anticlockwise), - = right. Straight lines between
+    // the measured points; outside the table, the end point is used.
+
+    /** Turret angle (degrees) for a tr servo value. */
+    public static double angleForPosition(double p) {
+        return interpolate(ANGLE_TR, ANGLE_DEG, p);
+    }
+
+    /** tr servo value for a turret angle (degrees). */
+    public static double positionForAngle(double deg) {
+        return interpolate(ANGLE_DEG, ANGLE_TR, deg);
+    }
+
+    /** Current turret angle (degrees) from the commanded position. */
+    public double getAngleDeg() { return angleForPosition(position); }
+
+    private static double interpolate(double[] xs, double[] ys, double x) {
+        if (x <= xs[0]) return ys[0];
+        int n = xs.length;
+        if (x >= xs[n - 1]) return ys[n - 1];
+        for (int i = 1; i < n; i++) {
+            if (x <= xs[i]) {
+                double f = (x - xs[i - 1]) / (xs[i] - xs[i - 1]);
+                return ys[i - 1] + f * (ys[i] - ys[i - 1]);
+            }
+        }
+        return ys[n - 1];
+    }
     public Preset getPreset()   { return preset; }
 
     // ---- Loop ----------------------------------------------------------------------

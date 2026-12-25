@@ -102,8 +102,12 @@ public final class RobotConstants {
         /**
          * On the shared shaft both motors must turn the shaft the SAME way, or they
          * fight each other. Check with the V3 TeleOp's "motors disagree" warning.
+         * 2026-12-25: the bottom motor's power wires were swapped (+/-) and fixed. Tested in IO
+         * after the fix: top REVERSE + bottom FORWARD = both help AND spin the shooting way.
+         * Check: hand-spin in the shooting direction -> top and bottom speeds both positive
+         * (each encoder cable in the port that matches its own motor's power port).
          */
-        public static final DcMotorSimple.Direction OUTTAKE_TOP_DIR    = DcMotorSimple.Direction.FORWARD;
+        public static final DcMotorSimple.Direction OUTTAKE_TOP_DIR    = DcMotorSimple.Direction.REVERSE;
         public static final DcMotorSimple.Direction OUTTAKE_BOTTOM_DIR = DcMotorSimple.Direction.FORWARD;
 
         public static final DcMotor.ZeroPowerBehavior STOP_BEHAVIOR = DcMotor.ZeroPowerBehavior.FLOAT;
@@ -158,17 +162,32 @@ public final class RobotConstants {
     public static final class Turret {
         /** Presets are tr (turret servo RIGHT) positions; tl (LEFT) is worked out from them. */
         // 2026-12-25: pinions re-meshed so BOTH servos point the turret forward at 0.50.
-        // Both: 0 = right (clockwise, about 80 deg), 1 = left (anticlockwise, about 80 deg).
-        // 2026-12-25 measured with both pinions engaged (V3 Turret Servo Tuner, BOTH mode):
-        //   FRONT 0.50 = straight ahead, LEFT 0.77 = about 45 deg left,
-        //   RIGHT 0.20 = about 45 deg right, DOWN 0.99 = about 80 deg left (end of range,
-        //   0.01 short of it so neither servo is pushed against its limit).
-        public static final double FRONT = 0.50;
-        public static final double LEFT  = 0.77;
-        public static final double RIGHT = 0.20;
-        public static final double DOWN  = 0.99;
+        // Lower value = turret turns right (clockwise), higher = left (anticlockwise).
+        // Angles measured from overhead photos (see ANGLE_TR / ANGLE_DEG below).
+        public static final double FRONT = 0.50;   // straight ahead
+        public static final double LEFT  = 0.79;   // about 90 deg left
+        public static final double RIGHT = 0.20;   // about 90 deg right
+        public static final double DOWN  = 0.95;   // about 153 deg left (nearly backward)
 
-        /** Each stick nudge moves the turret this much. */
+        /**
+         * Servo value -> turret angle, measured 2026-12-25 with both pinions engaged
+         * (V3 Turret Servo Tuner, BOTH mode, overhead photos, about +/-3 deg).
+         * Degrees: 0 = robot front, + = left (anticlockwise), - = right (clockwise).
+         * Not a straight line (left side turns a bit faster near front), so code should
+         * interpolate between these points rather than use one deg-per-unit number.
+         */
+        public static final double[] ANGLE_TR  = {0.01,   0.05,   0.20,  0.35, 0.50, 0.65, 0.80, 0.95, 0.99};
+        public static final double[] ANGLE_DEG = {-148.0, -135.0, -91.0, -43.0, 0.0, 54.0, 92.0, 153.0, 165.0};
+
+        /**
+         * Safe range for automatic aiming (2026-12-25). NOT enforced yet: presets and the
+         * stick still use the full servo range. Reached 0.01 and 0.99 on the bench;
+         * 0.05..0.95 leaves margin for the cables at the back of the shooter.
+         */
+        public static final double SAFE_MIN = 0.05;   // about 135 deg right
+        public static final double SAFE_MAX = 0.95;   // about 153 deg left
+
+        /** Each stick nudge moves the turret this much (0.02 = about 6 deg). */
         public static final double NUDGE_STEP = 0.02;
 
         /**
@@ -217,7 +236,57 @@ public final class RobotConstants {
         /** In INIT, wait at most this long for the Pinpoint to finish calibrating. */
         public static final long CALIBRATE_TIMEOUT_MS = 1000;
 
+        /**
+         * Pose hand-off (2026-12-25): TeleOp starts from the pose the last auto saved
+         * (config/PoseStorage) if it was saved within this many seconds. Older = ignored,
+         * TeleOp starts from START_X / START_Y / START_HEADING_DEG instead.
+         */
+        public static final double HANDOFF_MAX_AGE_S = 300;
+
+        /**
+         * RESET (gamepad 1 Back / Share, in INIT or during TeleOp): the robot is placed at a
+         * known spot and the pose jumps there. 2026-12-25: Pedro origin corner, robot
+         * facing the red hive, BACK against one wall and LEFT side against the other.
+         * In Pedro's frame (x along one wall, y along the other, counter-clockwise +) that
+         * means the robot faces +Y: heading 90. X / Y are the ROBOT CENTER: robot is
+         * 17.8 in front-to-back and 16.4 in side-to-side, so
+         *   X = 16.4 / 2 = 8.2 (side against the x = 0 wall)
+         *   Y = 17.8 / 2 = 8.9 (back against the y = 0 wall)
+         */
+        public static final double RESET_X = 8.2;
+        public static final double RESET_Y = 8.9;
+        public static final double RESET_HEADING_DEG = 90.0;
+
         private Pinpoint() {}
+    }
+
+    // =================================================================================
+    //  AIM  (turret lookup-table aiming, 2026-12-25)
+    //  Field is 6 x 6 tiles of 24 in. Pedro Y runs from the audience wall (Y = 0) to the
+    //  far wall (Y = 144). Shooting only happens in the first two tile rows on either side;
+    //  in the middle two rows (HOLD_Y_MIN..HOLD_Y_MAX) the turret holds its last position.
+    // =================================================================================
+    public static final class Aim {
+        /** Middle two tile rows: no aiming here, turret holds. */
+        public static final double HOLD_Y_MIN = 48.0;
+        public static final double HOLD_Y_MAX = 96.0;
+
+        /** Blend at most this many taught spots (closest first). */
+        public static final int NEIGHBORS = 3;
+        /**
+         * Only blend spots whose aim is within this many degrees of the closest spot's aim.
+         * The zones already keep the two hive cells apart; this only guards against a badly
+         * saved spot.
+         */
+        public static final double AGREE_DEG = 90.0;
+
+        /** Turret nudge per stick step in the aim teacher (0.005 = about 1.5 deg). */
+        public static final double TEACH_NUDGE_STEP = 0.005;
+
+        /** Red table file on the Control Hub (blue will be mirrored from it later). */
+        public static final String RED_TABLE_FILE = "/sdcard/FIRST/biobuzz/aim_red.csv";
+
+        private Aim() {}
     }
 
     // =================================================================================

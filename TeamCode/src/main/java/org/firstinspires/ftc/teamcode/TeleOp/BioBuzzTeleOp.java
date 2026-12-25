@@ -9,6 +9,7 @@ import org.firstinspires.ftc.teamcode.components.Intake;
 import org.firstinspires.ftc.teamcode.components.Pinpoint;
 import org.firstinspires.ftc.teamcode.components.Shooter;
 import org.firstinspires.ftc.teamcode.components.Turret;
+import org.firstinspires.ftc.teamcode.config.PoseStorage;
 import org.firstinspires.ftc.teamcode.config.RobotConstants;
 import org.firstinspires.ftc.teamcode.config.RobotHardware;
 
@@ -18,10 +19,12 @@ import org.firstinspires.ftc.teamcode.config.RobotHardware;
  *  Buttons -> subsystems -> telemetry. All values live in RobotConstants; every device
  *  is owned by one subsystem (Drive, Intake, Shooter, Turret, Pinpoint; the flower bar is part of Intake).
  *
- *  PINPOINT: calibrates in INIT (keep the robot STILL until "ready" shows), starts at
- *  RobotConstants.Pinpoint START_X / START_Y / START_HEADING_DEG, and shows the robot
- *  position (X, Y, heading) in telemetry during INIT and the match. Display only for
- *  now: nothing uses the position yet (turret auto-adjust comes later).
+ *  PINPOINT: calibrates in INIT (keep the robot STILL until "ready" shows) and shows the
+ *  robot position (X, Y, heading) in telemetry during INIT and the match.
+ *  Start pose (2026-12-25): the pose the last auto saved (config/PoseStorage) if it is
+ *  recent (RobotConstants.Pinpoint.HANDOFF_MAX_AGE_S), else START_X / START_Y /
+ *  START_HEADING_DEG. Gamepad 1 Back (Share) resets it to RESET_X / RESET_Y /
+ *  RESET_HEADING_DEG with the robot at that known spot. Telemetry "Pose from" shows which.
  *
  *  GAMEPAD 1 (driver)                     same as MainTeleOp11_20
  *    left stick           drive / strafe
@@ -31,6 +34,7 @@ import org.firstinspires.ftc.teamcode.config.RobotHardware;
  *    left bumper          flywheel speed -2%
  *    A (Cross)            flywheel speed reset to 50%
  *    Y (Triangle)         flywheel speed preset 52%
+ *    Back (Share)         NEW: reset pose to the RESET spot (robot must be there)
  *
  *  GAMEPAD 2 (operator)
  *    A (Cross)            intake on / off (if reversing: switch to collecting)
@@ -81,8 +85,18 @@ public class BioBuzzTeleOp extends LinearOpMode {
         telemetry.update();
         pinpoint.init();     // re-zero IMU, then start pose from RobotConstants.Pinpoint
 
+        // Start pose: hand-off from the last auto if it is recent, else the default start
+        String poseFrom;
+        if (PoseStorage.isFresh(RobotConstants.Pinpoint.HANDOFF_MAX_AGE_S)) {
+            pinpoint.setPose(PoseStorage.getX(), PoseStorage.getY(), PoseStorage.getHeadingDeg());
+            poseFrom = String.format("auto \"%s\" (%.0f s ago)", PoseStorage.getSource(), PoseStorage.ageSeconds());
+        } else {
+            poseFrom = "default start (no recent auto)";
+        }
+
         // Button edge detection (a press counts once)
         Edge g1Rb = new Edge(), g1Lb = new Edge(), g1A = new Edge(), g1Y = new Edge();
+        Edge g1Back = new Edge();
         Edge g2A = new Edge(), g2Y = new Edge(), g2X = new Edge(), g2B = new Edge();
         Edge g2Rb = new Edge(), g2Lb = new Edge();
         StickRepeater hoodStick = new StickRepeater();
@@ -90,13 +104,19 @@ public class BioBuzzTeleOp extends LinearOpMode {
         // Wait for PLAY, showing the live position so drivers can check the Pinpoint
         while (opModeInInit()) {
             pinpoint.update();
+            if (g1Back.pressed(gamepad1.back || gamepad1.share)) {
+                poseFrom = resetPose(pinpoint);
+            }
             telemetry.addLine("BioBuzz TeleOp V3 ready");
             hw.addTelemetry(telemetry);
             pinpoint.addTelemetry(telemetry);
+            telemetry.addData("Pose from", poseFrom);
+            telemetry.addLine("GP1 Back = reset pose (robot at the RESET spot)");
             telemetry.addLine("GP2: A intake, Y reverse, X flywheel, LT shoot, RB brake");
             telemetry.update();
         }
         if (isStopRequested()) return;
+        PoseStorage.clear();     // used once: a later TeleOp run won't reuse this auto's pose
 
         // ---------------- LOOP ----------------
         try {
@@ -113,6 +133,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
                 if (g1Lb.pressed(gamepad1.left_bumper))  shooter.adjustSpeedPercent(-RobotConstants.Shooter.SPEED_STEP_PERCENT);
                 if (g1A.pressed(gamepad1.a || gamepad1.cross))     shooter.setSpeedPercent(RobotConstants.Shooter.DEFAULT_SPEED_PERCENT);
                 if (g1Y.pressed(gamepad1.y || gamepad1.triangle))  shooter.setSpeedPercent(RobotConstants.Shooter.PRESET_SPEED_PERCENT);
+                if (g1Back.pressed(gamepad1.back || gamepad1.share)) poseFrom = resetPose(pinpoint);
 
                 // 3. Operator (gamepad 2)
                 if (g2A.pressed(gamepad2.a || gamepad2.cross))     intake.toggleCollect();
@@ -169,6 +190,7 @@ public class BioBuzzTeleOp extends LinearOpMode {
                 // }
                 shooter.addTelemetry(telemetry);
                 pinpoint.addTelemetry(telemetry);
+                telemetry.addData("Pose from", poseFrom);
                 drive.addTelemetry(telemetry);
                 intake.addTelemetry(telemetry);
                 turret.addTelemetry(telemetry);
@@ -187,6 +209,14 @@ public class BioBuzzTeleOp extends LinearOpMode {
     // =================================================================================
     //  Small helpers
     // =================================================================================
+
+    /** Gamepad 1 Back: the robot is at the RESET spot, so set the pose there. */
+    private static String resetPose(Pinpoint pinpoint) {
+        pinpoint.setPose(RobotConstants.Pinpoint.RESET_X,
+                RobotConstants.Pinpoint.RESET_Y,
+                RobotConstants.Pinpoint.RESET_HEADING_DEG);
+        return "RESET spot (gamepad 1 Back)";
+    }
 
     /** Turns a held button into a single "pressed" event. */
     private static class Edge {
