@@ -32,7 +32,8 @@ import org.firstinspires.ftc.teamcode.config.RobotHardware;
  *              yet, so the turret holds.
  *   - Middle two rows: turret holds where it was (both ways).
  *   - If the angle is outside the turret's safe range (SAFE_MIN..SAFE_MAX, about 135 deg
- *     right to 153 deg left) the turret stops at the limit and telemetry says TURN ROBOT.
+ *     right to about 125 deg left for real, after the turret correction) the turret stops at
+ *     the limit and telemetry says TURN ROBOT.
  *   - The pose must be right: gamepad 1 Back in the reset corner (or run an auto first).
  *
  *  AUTO-SPEED (on from PLAY, 2026-12-26): flywheel speed from the distance to the aim
@@ -162,6 +163,7 @@ public class AutoAimTest extends LinearOpMode {
 
                 // Auto-speed: distance to the aim point -> speed (+ offset). Middle rows: keep.
                 if (autoSpeed && AimTable.zoneOf(pinpoint.getY()) != AimTable.Zone.HOLD) {
+                    // From the robot's center, as the speed table was built (not the turret pivot)
                     speedDist = Math.hypot(aimPointX(pinpoint.getY()) - pinpoint.getX(),
                                            aimPointY(pinpoint.getY()) - pinpoint.getY());
                     double pct = interpolate(RobotConstants.Aim.AUTO_SPEED_DIST_IN,
@@ -201,19 +203,22 @@ public class AutoAimTest extends LinearOpMode {
                 // Auto-aim: table angle for where the robot is and faces, plus trim
                 if (autoAim && !dpad) {
                     double tableDeg = usePoint
-                            ? pointTurretAngle(pinpoint.getX(), pinpoint.getY(), pinpoint.getHeadingDeg())
+                            ? pointTurretAngle(pinpoint.getX(), pinpoint.getY(), pinpoint.getHeadingDeg())   // from the turret pivot
                             : table.turretAngleAt(pinpoint.getX(), pinpoint.getY(), pinpoint.getHeadingDeg());
                     if (Double.isNaN(tableDeg)) {
                         aimStatus = AimTable.zoneOf(pinpoint.getY()) == AimTable.Zone.HOLD
                                 ? "HOLD (middle rows)" : "HOLD (no spots in this zone)";
                         aimCmdDeg = Double.NaN;
                     } else {
-                        double want = AimTable.diffDeg(
-                                tableDeg + RobotConstants.Aim.TURRET_AIM_OFFSET_DEG + trimDeg, 0.0);   // -180..180
-                        double cmd = Math.max(safeMinDeg, Math.min(safeMaxDeg, want));
+                        // Real turret angle wanted (+ trim), then the turret correction:
+                        // angle-table degrees = (real + OFFSET) / SCALE
+                        double want = AimTable.diffDeg(tableDeg + trimDeg, 0.0);   // -180..180
+                        double tableAngle = (want + RobotConstants.Aim.TURRET_AIM_OFFSET_DEG)
+                                / RobotConstants.Aim.TURRET_AIM_SCALE;
+                        double cmd = Math.max(safeMinDeg, Math.min(safeMaxDeg, tableAngle));
                         turret.setPosition(Turret.positionForAngle(cmd));
                         aimCmdDeg = cmd;
-                        aimStatus = cmd != want ? "TURN ROBOT (out of reach)" : "AIMING";
+                        aimStatus = cmd != tableAngle ? "TURN ROBOT (out of reach)" : "AIMING";
                     }
                 } else if (!autoAim) {
                     aimStatus = "OFF (B to turn on)";
@@ -261,8 +266,8 @@ public class AutoAimTest extends LinearOpMode {
                 telemetry.addData("Aim mode", usePoint
                         ? String.format("POINT (%.1f, %.1f)  (GP1 B = table)", aimPointX(pinpoint.getY()), aimPointY(pinpoint.getY()))
                         : "TABLE (" + table.size() + " spots)  (GP1 B = point)");
-                telemetry.addData("Trim", "%+.1f deg  (GP2 Back = 0)  turret offset %+.1f",
-                        trimDeg, RobotConstants.Aim.TURRET_AIM_OFFSET_DEG);
+                telemetry.addData("Trim", "%+.1f deg  (GP2 Back = 0)  turret fix %+.1f x%.3f",
+                        trimDeg, RobotConstants.Aim.TURRET_AIM_OFFSET_DEG, RobotConstants.Aim.TURRET_AIM_SCALE);
                 telemetry.addData("Auto-speed", autoSpeed
                         ? String.format("ON %d%%  dist %.0f in  offset %+d  (GP1 X = off)",
                                 shooter.getSpeedPercent(), speedDist, speedOffset)
@@ -324,8 +329,17 @@ public class AutoAimTest extends LinearOpMode {
      */
     private static double pointTurretAngle(double x, double y, double headingDeg) {
         if (AimTable.zoneOf(y) == AimTable.Zone.HOLD) return Double.NaN;
-        double bearing = Math.toDegrees(Math.atan2(aimPointY(y) - y, aimPointX(y) - x));
+        double[] piv = turretPivot(x, y, headingDeg);   // aim from where the turret turns
+        double bearing = Math.toDegrees(Math.atan2(aimPointY(y) - piv[1], aimPointX(y) - piv[0]));
         return AimTable.diffDeg(bearing, headingDeg);
+    }
+
+    /** Field position of the turret's turning center (RobotConstants.Aim TURRET_PIVOT_*). */
+    private static double[] turretPivot(double x, double y, double headingDeg) {
+        double h = Math.toRadians(headingDeg);
+        double f = RobotConstants.Aim.TURRET_PIVOT_FORWARD_IN, l = RobotConstants.Aim.TURRET_PIVOT_LEFT_IN;
+        return new double[] { x + f * Math.cos(h) - l * Math.sin(h),
+                              y + f * Math.sin(h) + l * Math.cos(h) };
     }
 
     /** Gamepad 1 Back: the robot is at the RESET spot, so set the pose there. */

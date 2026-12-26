@@ -294,27 +294,45 @@ public final class RobotConstants {
         public static final double AUTO_TRIM_STEP_DEG = 1.5;
 
         /**
-         * Turret mechanical offset, degrees (+ = aim further left), added to every auto-aim
-         * angle (point and table). 2026-12-26: the turret gears shifted about 13 deg between
-         * the first and second test session (every spot needed about +10.5 to +16.5 trim, the
-         * same in two sessions). If the turret is re-meshed so FRONT (tr 0.50) points straight
-         * ahead again, set this back to 0.
+         * Turret correction (2026-12-26), fitted from 39 shots that went in, with the robot
+         * facing all four directions (far wall, blue, red wall, audience):
+         *     real angle = TURRET_AIM_SCALE * table angle - TURRET_AIM_OFFSET_DEG
+         * so auto-aim asks the angle table for (wanted + OFFSET) / SCALE.
+         * OFFSET: the turret gears shifted about 13 deg on 2026-12-26 (final mesh).
+         * SCALE: the turret turns about 3% less than the measured angle table says.
+         * No correction: OFFSET 0, SCALE 1.
+         * History: 13.0 / 1 -> 13.1 / 0.905 (no pivot offset) -> 12.8 / 0.972 (with pivot).
          */
-        public static final double TURRET_AIM_OFFSET_DEG = 13.0;
+        public static final double TURRET_AIM_OFFSET_DEG = 12.8;
+        public static final double TURRET_AIM_SCALE = 0.972;
+
+        /**
+         * Where the turret turns, relative to the point Pinpoint reports (inches, robot frame:
+         * + forward / + left). Auto-aim measures from here. Fitted 2026-12-26
+         * (8.2 in forward, 1.4 in right); without it, shots facing the red wall needed -7.5 deg
+         * trim. To check: measure from the robot's center to the turret's turning center.
+         */
+        public static final double TURRET_PIVOT_FORWARD_IN = 8.2;
+        public static final double TURRET_PIVOT_LEFT_IN = -1.4;
 
         // ---- Fixed aim point (2026-12-26) ----
         // The turret points at one spot on the field, wherever the robot is.
         // Red audience point: fitted from shots that went in on 2026-12-26 (audience row 1,
         // X 8 to 129, two sessions), all within +/-3.5 deg of it. It sits toward the audience
         // from the cell's center because it also soaks up ball spin and the shooter's offset.
-        // History: 63.4, 55.7 (first 6 shots) -> 62.3, 51.0 (12 shots) -> 62.8, 50.4
-        // (2026-12-26, 18 shots in 3 sessions, all within +/-3 deg once the turret shift
-        // (TURRET_AIM_OFFSET_DEG) is counted).
-        public static final double RED_AUDIENCE_AIM_X = 62.8;
-        public static final double RED_AUDIENCE_AIM_Y = 50.4;
-        /** Red far point: the audience point mirrored across the middle line (Y = 72). NOT tested yet. */
-        public static final double RED_FAR_AIM_X = RED_AUDIENCE_AIM_X;
-        public static final double RED_FAR_AIM_Y = 144.0 - RED_AUDIENCE_AIM_Y;
+        // History: 63.4, 55.7 -> 62.3, 51.0 -> 62.8, 50.4 -> 64.7, 57.8 -> 65.3, 60.8
+        // (2026-12-26, 39 shots in all four robot directions, with the turret correction and
+        // turret pivot: typical error 2.0 deg, largest 5.1 deg; close to the red audience
+        // cell's center, about Y 62.6).
+        public static final double RED_AUDIENCE_AIM_X = 65.3;
+        public static final double RED_AUDIENCE_AIM_Y = 60.8;
+        /**
+         * Red far point: fitted 2026-12-26 from 16 far-side shots in all four robot directions
+         * (rows 5-6), typical error 2.2 deg, largest 5.0 deg. The plain mirror of the audience
+         * point (65.3, 83.2) needed about -10 deg trim everywhere, so it isn't used.
+         */
+        public static final double RED_FAR_AIM_X = 56.0;
+        public static final double RED_FAR_AIM_Y = 91.7;
 
         // ---- Auto-speed (2026-12-26, test) ----
         // Flywheel speed from the distance between the robot and the aim point. Built from
