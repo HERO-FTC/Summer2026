@@ -39,8 +39,9 @@ import org.firstinspires.ftc.teamcode.config.RobotHardware;
  *   - isBrakeOn() tells the TeleOp to lock the drive.
  *
  *  HOOD
- *   - Starts at HOOD_DEFAULT; adjustHood(+1/-1) moves it one HOOD_STEP;
- *     resetHood() goes back to default. Always kept within HOOD_MIN..HOOD_MAX.
+ *   - Starts at HOOD_DEFAULT (down); adjustHood(+1) moves it one HOOD_STEP UP and
+ *     adjustHood(-1) one step DOWN, whichever way the servo numbers run (HOOD_UP /
+ *     HOOD_DOWN). resetHood() goes back to default. Always kept within HOOD_MIN..HOOD_MAX.
  *   - Later: set automatically from the distance to the goal (setHood(position)).
  *
  *  Same four methods as every v3 subsystem: init(), update(), stop(), addTelemetry().
@@ -168,8 +169,11 @@ public class Shooter {
     public void setHood(double position) {
         hoodPosition = Math.max(HOOD_MIN, Math.min(HOOD_MAX, position));
     }
-    /** Move the hood by a number of HOOD_STEPs (+1 / -1). */
-    public void adjustHood(int steps)      { setHood(hoodPosition + steps * HOOD_STEP); }
+    /** Move the hood by a number of HOOD_STEPs: +1 = one step UP, -1 = one step DOWN. */
+    public void adjustHood(int steps) {
+        double upSign = Math.signum(HOOD_UP - HOOD_DOWN);   // -1 now: up is the smaller number
+        setHood(hoodPosition + steps * HOOD_STEP * upSign);
+    }
     public void resetHood()                { setHood(HOOD_DEFAULT); }
     public double getHood()                { return hoodPosition; }
 
@@ -227,7 +231,7 @@ public class Shooter {
                 gateOpen ? "OPEN" : "CLOSED",
                 isBrakeOn() ? "ON" : "OFF",
                 autoBrake ? " (auto-brake on)" : "");
-        telemetry.addData("Hood", "%.2f", hoodPosition);
+        telemetry.addData("Hood", "%.2f  (up %.2f / down %.2f)", hoodPosition, HOOD_UP, HOOD_DOWN);
     }
 
     // ---------------------------------------------------------------------------------

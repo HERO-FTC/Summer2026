@@ -89,7 +89,7 @@ public final class RobotConstants {
 
         // ---- Flower bar (servo "flowerBar", part of the intake) ----
         // 2026-12-21: set on the robot. UP = 0.00, ENGAGED (down) = 0.99.
-        public static final double FLOWER_UP      = 0.0;    // up
+        public static final double FLOWER_UP      = 0.20;   // 2026-12-26: a bit forward for now (was 0.0 = all the way up)
         public static final double FLOWER_ENGAGED = 0.99;   // down (gamepad 2 right trigger)
 
         private Intake() {}
@@ -140,14 +140,18 @@ public final class RobotConstants {
         // ---- Hood (adjusts the pollen's trajectory) ----
         // Later the hood will be set automatically from the distance to the goal; for
         // now it starts at DEFAULT and the operator moves it in small steps.
-        // 2026-12-21: travel measured on the robot with the V3 Hood Servo Tuner:
-        //   0.00 = hood all the way DOWN, 0.51 = hood all the way UP (+ moves it up).
-        public static final double HOOD_DEFAULT = 0.0;    // 2026-12-21: starts all the way down (= HOOD_MIN)
+        // 2026-12-25: hood direction flipped: 0.00 = hood all the way UP, 0.52 = all the way DOWN.
+        //   (2026-12-21 it was the other way: 0.00 = down, 0.51 = up.)
+        //   To flip again later, just swap HOOD_UP and HOOD_DOWN; nothing else needs changing.
+        public static final double HOOD_UP   = 0.0;    // all the way up
+        public static final double HOOD_DOWN = 0.52;   // all the way down
+        /** Where the hood starts (and LB goes back to): all the way down, as before. */
+        public static final double HOOD_DEFAULT = HOOD_DOWN;
         /** One adjustment step. */
         public static final double HOOD_STEP = 0.02;
-        /** Hood is never sent past these (measured 2026-12-21). */
-        public static final double HOOD_MIN = 0.0;    // down
-        public static final double HOOD_MAX = 0.52;   // up
+        /** Hood is never sent past these: the lower and higher of HOOD_UP / HOOD_DOWN. */
+        public static final double HOOD_MIN = Math.min(HOOD_UP, HOOD_DOWN);
+        public static final double HOOD_MAX = Math.max(HOOD_UP, HOOD_DOWN);
 
         // ---- Brake (holds the robot still while shooting) ----
         public static final double BRAKE_ON  = 0.001;
@@ -285,6 +289,41 @@ public final class RobotConstants {
 
         /** Red table file on the Control Hub (blue will be mirrored from it later). */
         public static final String RED_TABLE_FILE = "/sdcard/FIRST/biobuzz/aim_red.csv";
+
+        /** Auto-aim trim: degrees per gamepad 2 right-stick step (1.5 deg = about 0.005 tr). */
+        public static final double AUTO_TRIM_STEP_DEG = 1.5;
+
+        /**
+         * Turret mechanical offset, degrees (+ = aim further left), added to every auto-aim
+         * angle (point and table). 2026-12-26: the turret gears shifted about 13 deg between
+         * the first and second test session (every spot needed about +10.5 to +16.5 trim, the
+         * same in two sessions). If the turret is re-meshed so FRONT (tr 0.50) points straight
+         * ahead again, set this back to 0.
+         */
+        public static final double TURRET_AIM_OFFSET_DEG = 13.0;
+
+        // ---- Fixed aim point (2026-12-26) ----
+        // The turret points at one spot on the field, wherever the robot is.
+        // Red audience point: fitted from shots that went in on 2026-12-26 (audience row 1,
+        // X 8 to 129, two sessions), all within +/-3.5 deg of it. It sits toward the audience
+        // from the cell's center because it also soaks up ball spin and the shooter's offset.
+        // History: 63.4, 55.7 (first 6 shots) -> 62.3, 51.0 (12 shots) -> 62.8, 50.4
+        // (2026-12-26, 18 shots in 3 sessions, all within +/-3 deg once the turret shift
+        // (TURRET_AIM_OFFSET_DEG) is counted).
+        public static final double RED_AUDIENCE_AIM_X = 62.8;
+        public static final double RED_AUDIENCE_AIM_Y = 50.4;
+        /** Red far point: the audience point mirrored across the middle line (Y = 72). NOT tested yet. */
+        public static final double RED_FAR_AIM_X = RED_AUDIENCE_AIM_X;
+        public static final double RED_FAR_AIM_Y = 144.0 - RED_AUDIENCE_AIM_Y;
+
+        // ---- Auto-speed (2026-12-26, test) ----
+        // Flywheel speed from the distance between the robot and the aim point. Built from
+        // the speeds that scored on 2026-12-25/26 (hood down); straight lines between points,
+        // the end values outside the range. Driver can add an offset (gamepad 1 RB/LB).
+        /** Distance robot -> aim point, inches (increasing). */
+        public static final double[] AUTO_SPEED_DIST_IN = { 10, 25, 35, 45, 55, 65, 75, 85 };
+        /** Flywheel speed, percent of MAX_RPM, at each distance above. */
+        public static final double[] AUTO_SPEED_PERCENT = { 44, 46, 49, 51, 52, 53, 55, 56 };
 
         private Aim() {}
     }

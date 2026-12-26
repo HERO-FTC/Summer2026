@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.TeleOp.test;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.ServoImplEx;
@@ -43,6 +44,9 @@ import java.util.Locale;
  *    5. Put HOOD_MIN, HOOD_MAX (and a sensible HOOD_DEFAULT) in RobotConstants.Shooter.
  * =====================================================================================
  */
+// 2026-12-26: hidden from the Driver Station while we work on the turret.
+// Delete the @Disabled line below to show it again.
+@Disabled
 @TeleOp(name = "V3 Hood Servo Tuner", group = "v3 Test")
 public class HoodServoTuner extends LinearOpMode {
 

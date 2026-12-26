@@ -6,6 +6,7 @@ import com.pedropathing.geometry.BezierLine;
 import com.pedropathing.geometry.Pose;
 import com.pedropathing.paths.PathChain;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
@@ -22,6 +23,9 @@ import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
  *    drive is the flower bar: it is sent UP after PLAY (nothing moves in INIT).
  *  - Starts the sweep right at PLAY (no preload shot first).
  */
+// 2026-12-26: hidden from the Driver Station while we work on the turret.
+// Delete the @Disabled line below to show it again.
+@Disabled
 @Autonomous(name = "1HB Paths", group = "Pedro Pathing")
 public class OneHBPaths extends OpMode {
     private static final double AUTO_LIMIT_SECONDS = 30.0;

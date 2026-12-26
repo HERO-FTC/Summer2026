@@ -49,6 +49,20 @@ public class AimTable {
         this.path = path;
     }
 
+    /**
+     * A table built into the code (e.g. config/AimSpotsRed.SPOTS) instead of a file.
+     * Each row: x, y, aim_deg, heading_deg, tr. Don't call save() on it.
+     */
+    public static AimTable fromRows(String name, double[][] rows) {
+        AimTable t = new AimTable(name);
+        for (double[] r : rows) {
+            if (r.length < 3) continue;
+            t.spots.add(new Spot(r[0], r[1], wrap360(r[2]),
+                    r.length > 3 ? r[3] : Double.NaN, r.length > 4 ? r[4] : Double.NaN));
+        }
+        return t;
+    }
+
     // ---- Zones ----------------------------------------------------------------------
 
     public static Zone zoneOf(double y) {

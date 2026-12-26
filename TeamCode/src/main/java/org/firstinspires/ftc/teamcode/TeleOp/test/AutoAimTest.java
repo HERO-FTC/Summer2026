@@ -1,0 +1,374 @@
+package org.firstinspires.ftc.teamcode.TeleOp.test;
+
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+
+import org.firstinspires.ftc.teamcode.config.RobotConstants.Controls;
+import org.firstinspires.ftc.teamcode.components.AimTable;
+import org.firstinspires.ftc.teamcode.components.Drive;
+import org.firstinspires.ftc.teamcode.components.Intake;
+import org.firstinspires.ftc.teamcode.components.Pinpoint;
+import org.firstinspires.ftc.teamcode.components.Shooter;
+import org.firstinspires.ftc.teamcode.components.Turret;
+import org.firstinspires.ftc.teamcode.config.AimSpotsRed;
+import org.firstinspires.ftc.teamcode.config.PoseStorage;
+import org.firstinspires.ftc.teamcode.config.RobotConstants;
+import org.firstinspires.ftc.teamcode.config.RobotHardware;
+
+/*
+ * =====================================================================================
+ *  AutoAimTest  (v3 test, 2026-12-26)     Driver Station: "V3 AutoAim Test (red)"
+ *  The competition TeleOp (-BioBuzzTeleOp V3) plus turret AUTO-AIM for RED, using the
+ *  table built into the code (config/AimSpotsRed). Nothing to upload. The competition
+ *  TeleOp is not changed; once this works, auto-aim moves there.
+ *
+ *  AUTO-AIM (on from PLAY), every loop:
+ *   - Pinpoint X, Y, heading -> aim direction on the field -> turret angle =
+ *     aim - heading (+ trim) -> tr servo value (measured angle table).
+ *   - Two ways to get the aim direction (gamepad 1 B switches, 2026-12-26):
+ *       POINT (default): straight at a fixed point on the field
+ *              (RobotConstants.Aim RED_AUDIENCE_AIM_X/Y, far rows: RED_FAR_AIM_X/Y).
+ *       TABLE: blended from the taught spots (config/AimSpotsRed). Far rows: no spots
+ *              yet, so the turret holds.
+ *   - Middle two rows: turret holds where it was (both ways).
+ *   - If the angle is outside the turret's safe range (SAFE_MIN..SAFE_MAX, about 135 deg
+ *     right to 153 deg left) the turret stops at the limit and telemetry says TURN ROBOT.
+ *   - The pose must be right: gamepad 1 Back in the reset corner (or run an auto first).
+ *
+ *  AUTO-SPEED (on from PLAY, 2026-12-26): flywheel speed from the distance to the aim
+ *  point (RobotConstants.Aim AUTO_SPEED_DIST_IN / AUTO_SPEED_PERCENT), plus the driver's
+ *  offset. Middle rows: keeps the last speed.
+ *
+ *  GAMEPAD 1: same as the TeleOp (Back = reset pose in the reset corner), plus
+ *    B (Circle)           aim mode POINT / TABLE
+ *    X (Square)           auto-speed ON / OFF
+ *    RB / LB              auto-speed ON: offset +2% / -2% (kept everywhere)
+ *                         auto-speed OFF: speed +2% / -2%, as in the TeleOp
+ *    A / Y                fixed 50% / 52%; this turns auto-speed OFF (X turns it back on)
+ *  GAMEPAD 2: same as the TeleOp, except the turret:
+ *    B (Circle)           auto-aim ON / OFF
+ *    right stick X        auto-aim ON: trim (1.5 deg per step, kept everywhere)
+ *                         auto-aim OFF: nudge the turret by hand, as in the TeleOp
+ *    Back (Share)         trim back to 0
+ *    dpad up/left/right/down   turret preset; this turns auto-aim OFF (B turns it back on)
+ *
+ *  INIT moves nothing (G403). Servos get their first command after PLAY.
+ * =====================================================================================
+ */
+@TeleOp(name = "V3 AutoAim Test (red)", group = "v3 Test")
+public class AutoAimTest extends LinearOpMode {
+
+    @Override
+    public void runOpMode() {
+
+        // ---------------- INIT ----------------
+        // Nothing moves here: motors held at 0, servos only get their starting
+        // positions in the first loop after PLAY (FTC rule G403).
+        RobotHardware hw = new RobotHardware(hardwareMap);
+        Drive drive = new Drive(hw);
+        Intake intake = new Intake(hw);
+        Shooter shooter = new Shooter(hw);
+        Turret turret = new Turret(hw);
+        Pinpoint pinpoint = new Pinpoint(hardwareMap);
+        AimTable table = AimTable.fromRows("built-in AimSpotsRed", AimSpotsRed.SPOTS);
+
+        // Auto-aim state
+        boolean autoAim = true;          // on from PLAY
+        boolean usePoint = true;         // POINT (fixed aim point) or TABLE (taught spots)
+        boolean autoSpeed = true;        // flywheel speed from distance, on from PLAY
+        int speedOffset = 0;             // driver's +/- on top of auto-speed (percent)
+        double speedDist = Double.NaN;   // last distance used for auto-speed (inches)
+        double trimDeg = 0.0;            // + = left
+        String aimStatus = "starting";
+        double aimCmdDeg = Double.NaN;   // last turret angle auto-aim asked for
+        final double safeMinDeg = Turret.angleForPosition(RobotConstants.Turret.SAFE_MIN);
+        final double safeMaxDeg = Turret.angleForPosition(RobotConstants.Turret.SAFE_MAX);
+
+        drive.init();
+        intake.init();       // motors stopped; after PLAY: flower bar UP
+        shooter.init();      // flywheel off; after PLAY: gate closed, brake off, hood default
+        turret.init();       // after PLAY: FRONT
+
+        telemetry.addLine("Calibrating Pinpoint - keep the robot STILL");
+        telemetry.update();
+        pinpoint.init();     // re-zero IMU, then start pose from RobotConstants.Pinpoint
+
+        // Start pose: hand-off from the last auto if it is recent, else the default start
+        String poseFrom;
+        if (PoseStorage.isFresh(RobotConstants.Pinpoint.HANDOFF_MAX_AGE_S)) {
+            pinpoint.setPose(PoseStorage.getX(), PoseStorage.getY(), PoseStorage.getHeadingDeg());
+            poseFrom = String.format("auto \"%s\" (%.0f s ago)", PoseStorage.getSource(), PoseStorage.ageSeconds());
+        } else {
+            poseFrom = "default start (no recent auto)";
+        }
+
+        // Button edge detection (a press counts once)
+        Edge g1Rb = new Edge(), g1Lb = new Edge(), g1A = new Edge(), g1Y = new Edge();
+        Edge g1Back = new Edge(), g1B = new Edge(), g1X = new Edge();
+        Edge g2A = new Edge(), g2Y = new Edge(), g2X = new Edge(), g2B = new Edge();
+        Edge g2Rb = new Edge(), g2Lb = new Edge(), g2Back = new Edge();
+        StickRepeater hoodStick = new StickRepeater();
+        StickRepeater trimStick = new StickRepeater();
+
+        // Wait for PLAY, showing the live position so drivers can check the Pinpoint
+        while (opModeInInit()) {
+            pinpoint.update();
+            if (g1Back.pressed(gamepad1.back || gamepad1.share)) {
+                poseFrom = resetPose(pinpoint);
+            }
+            telemetry.addLine("V3 AutoAim Test (red) ready");
+            telemetry.addData("Aim table", "%d spots (audience %d / far %d)", table.size(),
+                    table.count(AimTable.Zone.AUDIENCE), table.count(AimTable.Zone.FAR));
+            hw.addTelemetry(telemetry);
+            pinpoint.addTelemetry(telemetry);
+            telemetry.addData("Pose from", poseFrom);
+            telemetry.addLine("GP1 Back = reset pose (robot at the RESET spot)");
+            telemetry.addLine("GP2: B auto-aim on/off, right stick trim, Back trim 0");
+            telemetry.addLine("GP1 B: aim mode POINT / TABLE (starts POINT)");
+            telemetry.addLine("GP1 X: auto-speed on/off (starts ON), RB/LB offset");
+            telemetry.update();
+        }
+        if (isStopRequested()) return;
+        PoseStorage.clear();     // used once: a later TeleOp run won't reuse this auto's pose
+
+        // ---------------- LOOP ----------------
+        try {
+            while (opModeIsActive()) {
+                // 1. Fresh sensor readings for this loop (one bulk read per hub)
+                hw.clearBulkCache();
+                pinpoint.update();   // robot position (display only for now)
+
+                // 2. Driver (gamepad 1)
+                drive.setInput(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x,
+                        gamepad1.right_trigger, gamepad1.left_trigger);
+
+                // Flywheel speed: RB/LB = offset while auto-speed is on, else the speed itself
+                int step = RobotConstants.Shooter.SPEED_STEP_PERCENT;
+                if (g1Rb.pressed(gamepad1.right_bumper)) {
+                    if (autoSpeed) speedOffset += step; else shooter.adjustSpeedPercent(step);
+                }
+                if (g1Lb.pressed(gamepad1.left_bumper)) {
+                    if (autoSpeed) speedOffset -= step; else shooter.adjustSpeedPercent(-step);
+                }
+                if (g1A.pressed(gamepad1.a || gamepad1.cross)) {
+                    autoSpeed = false;
+                    shooter.setSpeedPercent(RobotConstants.Shooter.DEFAULT_SPEED_PERCENT);
+                }
+                if (g1Y.pressed(gamepad1.y || gamepad1.triangle)) {
+                    autoSpeed = false;
+                    shooter.setSpeedPercent(RobotConstants.Shooter.PRESET_SPEED_PERCENT);
+                }
+                if (g1X.pressed(gamepad1.x || gamepad1.square)) autoSpeed = !autoSpeed;
+
+                // Auto-speed: distance to the aim point -> speed (+ offset). Middle rows: keep.
+                if (autoSpeed && AimTable.zoneOf(pinpoint.getY()) != AimTable.Zone.HOLD) {
+                    speedDist = Math.hypot(aimPointX(pinpoint.getY()) - pinpoint.getX(),
+                                           aimPointY(pinpoint.getY()) - pinpoint.getY());
+                    double pct = interpolate(RobotConstants.Aim.AUTO_SPEED_DIST_IN,
+                                             RobotConstants.Aim.AUTO_SPEED_PERCENT, speedDist);
+                    shooter.setSpeedPercent((int) Math.round(pct) + speedOffset);
+                }
+                if (g1Back.pressed(gamepad1.back || gamepad1.share)) poseFrom = resetPose(pinpoint);
+                if (g1B.pressed(gamepad1.b || gamepad1.circle))    usePoint = !usePoint;
+
+                // 3. Operator (gamepad 2)
+                if (g2A.pressed(gamepad2.a || gamepad2.cross))     intake.toggleCollect();
+                if (g2Y.pressed(gamepad2.y || gamepad2.triangle))  intake.toggleReverse();
+                if (g2X.pressed(gamepad2.x || gamepad2.square))    shooter.toggleFlywheel();
+                // B = auto-aim on / off (auto-brake is not used, 2026-12-24)
+                if (g2B.pressed(gamepad2.b || gamepad2.circle))    autoAim = !autoAim;
+                if (g2Back.pressed(gamepad2.back || gamepad2.share)) trimDeg = 0.0;
+                if (g2Rb.pressed(gamepad2.right_bumper))           shooter.toggleBrake();
+
+                intake.setFlowerEngaged(gamepad2.right_trigger > Controls.TRIGGER_PRESSED);
+
+                // Turret: a dpad preset wins and turns auto-aim off
+                boolean dpad = gamepad2.dpad_up || gamepad2.dpad_left
+                        || gamepad2.dpad_right || gamepad2.dpad_down;
+                if (dpad) {
+                    autoAim = false;
+                    if (gamepad2.dpad_up)          turret.goTo(Turret.Preset.FRONT);
+                    else if (gamepad2.dpad_left)   turret.goTo(Turret.Preset.LEFT);
+                    else if (gamepad2.dpad_right)  turret.goTo(Turret.Preset.RIGHT);
+                    else                           turret.goTo(Turret.Preset.DOWN);
+                } else if (!autoAim) {
+                    turret.nudgeFromStick(gamepad2.right_stick_x);
+                } else {
+                    // stick right (+1) = trim to the right = smaller angle
+                    trimDeg -= trimStick.step(gamepad2.right_stick_x) * RobotConstants.Aim.AUTO_TRIM_STEP_DEG;
+                }
+
+                // Auto-aim: table angle for where the robot is and faces, plus trim
+                if (autoAim && !dpad) {
+                    double tableDeg = usePoint
+                            ? pointTurretAngle(pinpoint.getX(), pinpoint.getY(), pinpoint.getHeadingDeg())
+                            : table.turretAngleAt(pinpoint.getX(), pinpoint.getY(), pinpoint.getHeadingDeg());
+                    if (Double.isNaN(tableDeg)) {
+                        aimStatus = AimTable.zoneOf(pinpoint.getY()) == AimTable.Zone.HOLD
+                                ? "HOLD (middle rows)" : "HOLD (no spots in this zone)";
+                        aimCmdDeg = Double.NaN;
+                    } else {
+                        double want = AimTable.diffDeg(
+                                tableDeg + RobotConstants.Aim.TURRET_AIM_OFFSET_DEG + trimDeg, 0.0);   // -180..180
+                        double cmd = Math.max(safeMinDeg, Math.min(safeMaxDeg, want));
+                        turret.setPosition(Turret.positionForAngle(cmd));
+                        aimCmdDeg = cmd;
+                        aimStatus = cmd != want ? "TURN ROBOT (out of reach)" : "AIMING";
+                    }
+                } else if (!autoAim) {
+                    aimStatus = "OFF (B to turn on)";
+                    aimCmdDeg = Double.NaN;
+                }
+
+                // Hood: left stick up = one step up (stick Y is negative when pushed up)
+                int hoodStep = hoodStick.step(-gamepad2.left_stick_y);
+                if (hoodStep != 0) shooter.adjustHood(hoodStep);
+                if (g2Lb.pressed(gamepad2.left_bumper)) shooter.resetHood();
+
+                // 4. Gate, same as MainTeleOp11_20: while left trigger is held the gate
+                //    is open and intake2 runs at full power (toward the flywheel, or full
+                //    backwards if the intake is reversing). No flywheel-speed check.
+                boolean gateOpen = gamepad2.left_trigger > Controls.TRIGGER_PRESSED;
+                shooter.setGateOpen(gateOpen);
+                intake.setFeeding(gateOpen);
+
+                // Shooting rule: COMMENTED OUT FOR NOW, will be added back later.
+                // It opened the gate and fed (intake2 at feed power) only while both
+                // flywheel motors were at speed and the intake wasn't reversing.
+                // boolean wantShot = gamepad2.left_trigger > Controls.TRIGGER_PRESSED;
+                // boolean canShoot = shooter.isAtSpeed() && intake.getMode() != Intake.Mode.REVERSE;
+                // boolean feeding = wantShot && canShoot;
+                // shooter.setGateOpen(feeding);
+                // intake.setFeeding(feeding);
+
+                // 5. Brake holds the robot -> drive stops
+                drive.setLocked(shooter.isBrakeOn());
+
+                // 6. Send everything to the hardware
+                drive.update();
+                intake.update();
+                shooter.update();
+                turret.update();
+
+                // 7. Telemetry
+                // (Shooting rule telemetry, commented out with the rule above)
+                // if (wantShot && !canShoot) {
+                //     telemetry.addData("Shoot", intake.getMode() == Intake.Mode.REVERSE
+                //             ? "WAIT: intake is reversing" : "WAIT: flywheel not at speed");
+                // }
+                telemetry.addData("Auto-aim", "%s%s", aimStatus,
+                        Double.isNaN(aimCmdDeg) ? "" : String.format("  turret %.1f deg", aimCmdDeg));
+                telemetry.addData("Aim mode", usePoint
+                        ? String.format("POINT (%.1f, %.1f)  (GP1 B = table)", aimPointX(pinpoint.getY()), aimPointY(pinpoint.getY()))
+                        : "TABLE (" + table.size() + " spots)  (GP1 B = point)");
+                telemetry.addData("Trim", "%+.1f deg  (GP2 Back = 0)  turret offset %+.1f",
+                        trimDeg, RobotConstants.Aim.TURRET_AIM_OFFSET_DEG);
+                telemetry.addData("Auto-speed", autoSpeed
+                        ? String.format("ON %d%%  dist %.0f in  offset %+d  (GP1 X = off)",
+                                shooter.getSpeedPercent(), speedDist, speedOffset)
+                        : String.format("OFF %d%%  (GP1 X = on)", shooter.getSpeedPercent()));
+                telemetry.addData("Zone", AimTable.zoneOf(pinpoint.getY()));
+                shooter.addTelemetry(telemetry);
+                pinpoint.addTelemetry(telemetry);
+                telemetry.addData("Pose from", poseFrom);
+                drive.addTelemetry(telemetry);
+                intake.addTelemetry(telemetry);
+                turret.addTelemetry(telemetry);
+                if (!hw.allPresent()) hw.addTelemetry(telemetry);
+                telemetry.update();
+            }
+        } finally {
+            // ---------------- STOP ----------------
+            drive.stop();
+            intake.stop();       // motors off, flower bar UP
+            shooter.stop();      // flywheel off, gate closed, brake released
+            turret.stop();
+        }
+    }
+
+    // =================================================================================
+    //  Small helpers
+    // =================================================================================
+
+    // ---- Fixed aim point ----------------------------------------------------------
+
+    /** Aim point X for a robot at this Y: audience point in the audience rows, far point otherwise. */
+    private static double aimPointX(double y) {
+        return AimTable.zoneOf(y) == AimTable.Zone.FAR
+                ? RobotConstants.Aim.RED_FAR_AIM_X : RobotConstants.Aim.RED_AUDIENCE_AIM_X;
+    }
+
+    private static double aimPointY(double y) {
+        return AimTable.zoneOf(y) == AimTable.Zone.FAR
+                ? RobotConstants.Aim.RED_FAR_AIM_Y : RobotConstants.Aim.RED_AUDIENCE_AIM_Y;
+    }
+
+    /** Straight lines between (xs, ys) points; outside the range, the end value. xs increasing. */
+    private static double interpolate(double[] xs, double[] ys, double x) {
+        if (Double.isNaN(x)) return ys[0];
+        if (x <= xs[0]) return ys[0];
+        int n = xs.length;
+        if (x >= xs[n - 1]) return ys[n - 1];
+        for (int i = 1; i < n; i++) {
+            if (x <= xs[i]) {
+                double f = (x - xs[i - 1]) / (xs[i] - xs[i - 1]);
+                return ys[i - 1] + f * (ys[i] - ys[i - 1]);
+            }
+        }
+        return ys[n - 1];
+    }
+
+    /**
+     * Turret angle (degrees, + = left) to point at the aim point from (x, y) facing
+     * headingDeg, or NaN in the middle rows (hold).
+     */
+    private static double pointTurretAngle(double x, double y, double headingDeg) {
+        if (AimTable.zoneOf(y) == AimTable.Zone.HOLD) return Double.NaN;
+        double bearing = Math.toDegrees(Math.atan2(aimPointY(y) - y, aimPointX(y) - x));
+        return AimTable.diffDeg(bearing, headingDeg);
+    }
+
+    /** Gamepad 1 Back: the robot is at the RESET spot, so set the pose there. */
+    private static String resetPose(Pinpoint pinpoint) {
+        pinpoint.setPose(RobotConstants.Pinpoint.RESET_X,
+                RobotConstants.Pinpoint.RESET_Y,
+                RobotConstants.Pinpoint.RESET_HEADING_DEG);
+        return "RESET spot (gamepad 1 Back)";
+    }
+
+    /** Turns a held button into a single "pressed" event. */
+    private static class Edge {
+        private boolean last = false;
+
+        boolean pressed(boolean now) {
+            boolean p = now && !last;
+            last = now;
+            return p;
+        }
+    }
+
+    /**
+     * Turns a stick into +1 / -1 steps: one step per push, repeating while held.
+     * Uses the same feel as the turret nudge (cutoffs and repeat time in Controls).
+     */
+    private static class StickRepeater {
+        private int direction = 0;
+        private long nextStepMs = 0;
+
+        int step(double value) {
+            int dir = direction;
+            if (value >= Controls.TURRET_STICK_THRESHOLD)              dir = 1;
+            else if (value <= -Controls.TURRET_STICK_THRESHOLD)        dir = -1;
+            else if (Math.abs(value) <= Controls.TURRET_STICK_NEUTRAL) dir = 0;
+
+            long now = System.currentTimeMillis();
+            int out = 0;
+            if (dir != 0 && (dir != direction || now >= nextStepMs)) {
+                out = dir;
+                nextStepMs = now + Controls.TURRET_NUDGE_REPEAT_MS;
+            }
+            direction = dir;
+            return out;
+        }
+    }
+}

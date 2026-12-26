@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.TeleOp.test;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -55,6 +56,9 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
  *  finding the right direction; once you know it, set the *_DIRECTION values below.
  * =====================================================================================
  */
+// 2026-12-26: hidden from the Driver Station while we work on the turret.
+// Delete the @Disabled line below to show it again.
+@Disabled
 @TeleOp(name = "IO", group = "v3 Test")
 public class IO extends LinearOpMode {
 
