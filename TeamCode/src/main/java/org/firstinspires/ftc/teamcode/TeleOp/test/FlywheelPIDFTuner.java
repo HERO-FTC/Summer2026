@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.TeleOp.test;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -54,6 +55,9 @@ import java.util.Locale;
  *  "Settled" = stays within it for SETTLE_MS. Nothing moves in INIT.
  * =====================================================================================
  */
+// 2026-12-27: hidden from the Driver Station (only the two AutoAim tests are shown).
+// Delete the @Disabled line below to show it again.
+@Disabled
 @TeleOp(name = "V3 Flywheel PIDF Tuner", group = "v3 Test")
 public class FlywheelPIDFTuner extends LinearOpMode {
 

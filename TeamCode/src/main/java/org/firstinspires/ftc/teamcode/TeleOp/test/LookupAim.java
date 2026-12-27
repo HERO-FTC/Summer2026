@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.TeleOp.test;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.components.AimTable;
@@ -38,6 +39,9 @@ import org.firstinspires.ftc.teamcode.config.RobotHardware;
  *  Nothing moves in INIT.
  * =====================================================================================
  */
+// 2026-12-27: hidden from the Driver Station (only the two AutoAim tests are shown).
+// Delete the @Disabled line below to show it again.
+@Disabled
 @TeleOp(name = "V3 lookupAim (teach red)", group = "v3 Test")
 public class LookupAim extends LinearOpMode {
 

@@ -25,6 +25,12 @@ import java.util.Locale;
 /*
  * =====================================================================================
  *  AutoAimTest  (v3 test, 2026-12-26)     Driver Station: "V3 AutoAim Test (red)"
+ *  BLUE (2026-12-27): AutoAimTestBlue ("V3 AutoAim Test (blue)") is this same OpMode with
+ *  isBlue() = true: blue aim points (RobotConstants.Aim BLUE_*_AIM_X/Y, the red points
+ *  mirrored across x = 72), blue reset spot (RobotConstants.Pinpoint BLUE_RESET_*), blue
+ *  shot log (BLUE_SHOT_LOG_FILE). Everything about the robot itself (turret correction,
+ *  pivot, reach, speed table, flywheel, hood, alerts) is shared and not mirrored.
+ *  TABLE mode on blue: the red table looked up at the mirrored pose, angle mirrored.
  *  The competition TeleOp (-BioBuzzTeleOp V3) plus turret AUTO-AIM for RED, using the
  *  table built into the code (config/AimSpotsRed). Nothing to upload. The competition
  *  TeleOp is not changed; once this works, auto-aim moves there.
@@ -75,8 +81,15 @@ import java.util.Locale;
 @TeleOp(name = "V3 AutoAim Test (red)", group = "v3 Test")
 public class AutoAimTest extends LinearOpMode {
 
+    /** RED here; AutoAimTestBlue overrides this to true. */
+    protected boolean isBlue() { return false; }
+
+    private boolean blue = false;
+
     @Override
     public void runOpMode() {
+        blue = isBlue();
+        final String alliance = blue ? "blue" : "red";
 
         // ---------------- INIT ----------------
         // Nothing moves here: motors held at 0, servos only get their starting
@@ -102,7 +115,7 @@ public class AutoAimTest extends LinearOpMode {
         final double safeMaxDeg = Turret.angleForPosition(RobotConstants.Turret.SAFE_MAX);
 
         // Shot log (gamepad 1 dpad up = IN, down = MISS): one row per press
-        ShotLog shotLog = new ShotLog(RobotConstants.Aim.RED_SHOT_LOG_FILE,
+        ShotLog shotLog = new ShotLog(blue ? RobotConstants.Aim.BLUE_SHOT_LOG_FILE : RobotConstants.Aim.RED_SHOT_LOG_FILE,
                 "shot", "time", "result", "x_in", "y_in", "heading_deg", "zone",
                 "aim_mode", "aim_x", "aim_y", "dist_in", "auto_aim", "aim_status",
                 "turret_cmd_deg", "turret_real_deg", "trim_deg", "turret_tr", "turret_moving",
@@ -144,13 +157,15 @@ public class AutoAimTest extends LinearOpMode {
             if (g1Back.pressed(gamepad1.back || gamepad1.share)) {
                 poseFrom = resetPose(pinpoint);
             }
-            telemetry.addLine("V3 AutoAim Test (red) ready");
+            telemetry.addLine("V3 AutoAim Test (" + alliance + ") ready   ALLIANCE: " + alliance.toUpperCase());
             telemetry.addData("Aim table", "%d spots (audience %d / far %d)", table.size(),
                     table.count(AimTable.Zone.AUDIENCE), table.count(AimTable.Zone.FAR));
             hw.addTelemetry(telemetry);
             pinpoint.addTelemetry(telemetry);
             telemetry.addData("Pose from", poseFrom);
-            telemetry.addLine("GP1 Back = reset pose (robot at the RESET spot)");
+            telemetry.addLine(blue
+                    ? "GP1 Back = reset pose (BLUE reset spot: back to audience wall, RIGHT side to blue wall)"
+                    : "GP1 Back = reset pose (RED reset spot: back to audience wall, LEFT side to red wall)");
             telemetry.addLine("GP2: B auto-aim on/off, right stick trim, Back trim 0");
             telemetry.addLine("GP1 B: aim mode POINT / TABLE (starts POINT)");
             telemetry.addLine("GP1 X: auto-speed on/off (starts ON), RB/LB offset");
@@ -232,7 +247,7 @@ public class AutoAimTest extends LinearOpMode {
                 if (autoAim && !dpad) {
                     double tableDeg = usePoint
                             ? pointTurretAngle(pinpoint.getX(), pinpoint.getY(), pinpoint.getHeadingDeg())   // from the turret pivot
-                            : table.turretAngleAt(pinpoint.getX(), pinpoint.getY(), pinpoint.getHeadingDeg());
+                            : tableTurretAngle(table, pinpoint.getX(), pinpoint.getY(), pinpoint.getHeadingDeg());
                     if (Double.isNaN(tableDeg)) {
                         aimStatus = AimTable.zoneOf(pinpoint.getY()) == AimTable.Zone.HOLD
                                 ? "HOLD (middle rows)" : "HOLD (no spots in this zone)";
@@ -314,6 +329,7 @@ public class AutoAimTest extends LinearOpMode {
                 }
 
                 // 8. Telemetry
+                telemetry.addData("Alliance", alliance.toUpperCase());
                 telemetry.addData("Shot log", shotMsg);
                 // (Shooting rule telemetry, commented out with the rule above)
                 // if (wantShot && !canShoot) {
@@ -357,14 +373,27 @@ public class AutoAimTest extends LinearOpMode {
     // ---- Fixed aim point ----------------------------------------------------------
 
     /** Aim point X for a robot at this Y: audience point in the audience rows, far point otherwise. */
-    private static double aimPointX(double y) {
-        return AimTable.zoneOf(y) == AimTable.Zone.FAR
-                ? RobotConstants.Aim.RED_FAR_AIM_X : RobotConstants.Aim.RED_AUDIENCE_AIM_X;
+    private double aimPointX(double y) {
+        boolean far = AimTable.zoneOf(y) == AimTable.Zone.FAR;
+        if (blue) return far ? RobotConstants.Aim.BLUE_FAR_AIM_X : RobotConstants.Aim.BLUE_AUDIENCE_AIM_X;
+        return far ? RobotConstants.Aim.RED_FAR_AIM_X : RobotConstants.Aim.RED_AUDIENCE_AIM_X;
     }
 
-    private static double aimPointY(double y) {
-        return AimTable.zoneOf(y) == AimTable.Zone.FAR
-                ? RobotConstants.Aim.RED_FAR_AIM_Y : RobotConstants.Aim.RED_AUDIENCE_AIM_Y;
+    private double aimPointY(double y) {
+        boolean far = AimTable.zoneOf(y) == AimTable.Zone.FAR;
+        if (blue) return far ? RobotConstants.Aim.BLUE_FAR_AIM_Y : RobotConstants.Aim.BLUE_AUDIENCE_AIM_Y;
+        return far ? RobotConstants.Aim.RED_FAR_AIM_Y : RobotConstants.Aim.RED_AUDIENCE_AIM_Y;
+    }
+
+    /**
+     * TABLE mode: the red table. On blue, look it up at the mirrored pose (x -> 144 - x,
+     * heading -> 180 - heading) and mirror the answer (left <-> right). Rough: the turret
+     * pivot is not centered, so blue TABLE mode is only a fallback; POINT is the one to use.
+     */
+    private double tableTurretAngle(AimTable table, double x, double y, double headingDeg) {
+        if (!blue) return table.turretAngleAt(x, y, headingDeg);
+        double a = table.turretAngleAt(144.0 - x, y, AimTable.diffDeg(180.0 - headingDeg, 0.0));
+        return Double.isNaN(a) ? a : -a;
     }
 
     /** Straight lines between (xs, ys) points; outside the range, the end value. xs increasing. */
@@ -386,7 +415,7 @@ public class AutoAimTest extends LinearOpMode {
      * Turret angle (degrees, + = left) to point at the aim point from (x, y) facing
      * headingDeg, or NaN in the middle rows (hold).
      */
-    private static double pointTurretAngle(double x, double y, double headingDeg) {
+    private double pointTurretAngle(double x, double y, double headingDeg) {
         if (AimTable.zoneOf(y) == AimTable.Zone.HOLD) return Double.NaN;
         double[] piv = turretPivot(x, y, headingDeg);   // aim from where the turret turns
         double bearing = Math.toDegrees(Math.atan2(aimPointY(y) - piv[1], aimPointX(y) - piv[0]));
@@ -411,8 +440,14 @@ public class AutoAimTest extends LinearOpMode {
         return Double.isInfinite(v) ? 0.0 : v;
     }
 
-    /** Gamepad 1 Back: the robot is at the RESET spot, so set the pose there. */
-    private static String resetPose(Pinpoint pinpoint) {
+    /** Gamepad 1 Back: the robot is at its alliance's RESET spot, so set the pose there. */
+    private String resetPose(Pinpoint pinpoint) {
+        if (blue) {
+            pinpoint.setPose(RobotConstants.Pinpoint.BLUE_RESET_X,
+                    RobotConstants.Pinpoint.BLUE_RESET_Y,
+                    RobotConstants.Pinpoint.BLUE_RESET_HEADING_DEG);
+            return "BLUE RESET spot (gamepad 1 Back)";
+        }
         pinpoint.setPose(RobotConstants.Pinpoint.RESET_X,
                 RobotConstants.Pinpoint.RESET_Y,
                 RobotConstants.Pinpoint.RESET_HEADING_DEG);

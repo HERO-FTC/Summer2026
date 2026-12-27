@@ -287,6 +287,15 @@ public final class RobotConstants {
         public static final double RESET_Y = 8.9;
         public static final double RESET_HEADING_DEG = 90.0;
 
+        /**
+         * BLUE RESET (2026-12-27, "V3 AutoAim Test (blue)"): the mirror of the red reset spot.
+         * Back against the audience wall, RIGHT side against the blue wall (x = 144), facing
+         * +Y. Same robot center, so X = 144 - 8.2 (robot is 16.4 in side-to-side).
+         */
+        public static final double BLUE_RESET_X = 144.0 - RESET_X;   // 135.8
+        public static final double BLUE_RESET_Y = RESET_Y;           // 8.9
+        public static final double BLUE_RESET_HEADING_DEG = 90.0;
+
         private Pinpoint() {}
     }
 
@@ -318,6 +327,8 @@ public final class RobotConstants {
 
         /** Shot log (V3 AutoAim Test, gamepad 1 dpad up = IN / down = MISS): one file, keeps growing. */
         public static final String RED_SHOT_LOG_FILE = "/sdcard/FIRST/biobuzz/shots_red.csv";
+        /** Blue shot log ("V3 AutoAim Test (blue)"): one file, keeps growing. */
+        public static final String BLUE_SHOT_LOG_FILE = "/sdcard/FIRST/biobuzz/shots_blue.csv";
 
         /** Auto-aim trim: degrees per gamepad 2 right-stick step (1.5 deg = about 0.005 tr). */
         public static final double AUTO_TRIM_STEP_DEG = 1.5;
@@ -362,6 +373,25 @@ public final class RobotConstants {
          */
         public static final double RED_FAR_AIM_X = 56.0;
         public static final double RED_FAR_AIM_Y = 91.7;
+
+        /**
+         * BLUE aim points (2026-12-27): the red points mirrored across the field's middle line
+         * (x -> 144 - x, y the same), assuming the blue side is a left-right mirror of red (red
+         * on the left from the audience, each hive with an audience cell and a far cell).
+         * Not tested yet: if blue shots all miss to one side, either the field is a 180 deg
+         * rotation instead (then blue audience = (144 - RED_FAR_X, 144 - RED_FAR_Y)) or blue
+         * needs its own fitted points from the blue shot log.
+         */
+        // 2026-12-27: blue audience point FITTED from 7 blue audience shots (the mirror
+        // (78.7, 60.8) needed -6 to -15 deg trim). 6 of 7 within 3 deg; the 7th was at the
+        // turret's limit (TURN ROBOT).
+        // 2026-12-27: blue far point FITTED from 6 blue far shots (#37-42, all IN; driver trimmed
+        // -4.5 on #38-41). Plain mirror (88.0, 91.7) left 4 shots at -4.4 deg (edge of the hive);
+        // the fit keeps all within about +-3 deg.
+        public static final double BLUE_AUDIENCE_AIM_X = 93.2;
+        public static final double BLUE_AUDIENCE_AIM_Y = 62.5;
+        public static final double BLUE_FAR_AIM_X = 84.5;   // was mirror 88.0
+        public static final double BLUE_FAR_AIM_Y = 92.5;   // was mirror 91.7
 
         // ---- Auto-speed (2026-12-26, test) ----
         // Flywheel speed from the distance between the robot and the aim point. Built from

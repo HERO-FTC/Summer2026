@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.TeleOp.test;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Servo;
 
@@ -31,6 +32,9 @@ import java.util.Locale;
  *  Values are shown on the screen only: write them down.
  * =====================================================================================
  */
+// 2026-12-27: hidden from the Driver Station (only the two AutoAim tests are shown).
+// Delete the @Disabled line below to show it again.
+@Disabled
 @TeleOp(name = "V3 Dual Axon Servo Tuner", group = "v3 Test")
 public final class DualAxonServoTuner extends LinearOpMode {
     private static final double STEP = 0.01;
