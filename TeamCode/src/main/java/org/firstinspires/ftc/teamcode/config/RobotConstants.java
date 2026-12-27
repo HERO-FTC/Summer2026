@@ -60,7 +60,7 @@ public final class RobotConstants {
         public static final DcMotor.ZeroPowerBehavior STOP_BEHAVIOR = DcMotor.ZeroPowerBehavior.BRAKE;
 
         /** Speed scale: no trigger / right trigger held / left trigger held (left wins). */
-        public static final double NORMAL_POWER = 0.70;
+        public static final double NORMAL_POWER = 0.95;   // 2026-12-26: was 0.70, now same as FAST
         public static final double FAST_POWER   = 0.95;
         public static final double SLOW_POWER   = 0.50;
 
@@ -89,8 +89,19 @@ public final class RobotConstants {
 
         // ---- Flower bar (servo "flowerBar", part of the intake) ----
         // 2026-12-21: set on the robot. UP = 0.00, ENGAGED (down) = 0.99.
-        public static final double FLOWER_UP      = 0.20;   // 2026-12-26: a bit forward for now (was 0.0 = all the way up)
-        public static final double FLOWER_ENGAGED = 0.99;   // down (gamepad 2 right trigger)
+        public static final double FLOWER_UP      = 0.10;   // 2026-12-26: 0.20 -> 0.10, higher (0.0 = all the way up)
+        public static final double FLOWER_ENGAGED = 0.70;   // down (gamepad 2 right trigger). 2026-12-26: limited to 0.70 for now (was 0.99)
+
+        // ---- Ramp-full alert (2026-12-26) ----
+        // While COLLECTING (not feeding), if the front intake motor's current stays above
+        // FULL_ALERT_AMPS for FULL_ALERT_TIME_MS, the gamepads rumble once (the intake keeps
+        // running; it only warns). From the intake_balls.csv test: about 0.5 A empty to 2 balls,
+        // 1.4 A at 3, 2.1 A at 4, 3.0 A at 5, 4.8 A at 6 (full). 2.5 A = 5 balls.
+        public static final boolean FULL_ALERT_ENABLED = true;
+        public static final double FULL_ALERT_AMPS = 2.5;
+        public static final long FULL_ALERT_TIME_MS = 250;   // 2026-12-26: 500 -> 250
+        /** Read the intake current this often (each reading is a separate message to the hub). */
+        public static final long CURRENT_SAMPLE_MS = 50;
 
         private Intake() {}
     }
@@ -127,11 +138,16 @@ public final class RobotConstants {
         /** Warn and block shooting if the two motors' speeds differ by more than this fraction. */
         public static final double MOTOR_MISMATCH_LIMIT = 0.10;
 
-        /** Velocity PIDF overrides for both motors. null = keep the hub's own value. */
-        public static final Double KP = null;
-        public static final Double KI = null;
-        public static final Double KD = null;
-        public static final Double KF = null;
+        /**
+         * Velocity PIDF for both motors (null = keep the hub's own value).
+         * Tuned 2026-12-26 with V3 Flywheel PIDF Tuner at about 12.6 V: 0->3000 rpm in 2.1 s,
+         * no overshoot, steady error about -27 rpm, holds 3500 too. Shot dip back within 5%
+         * in 0.05 s. I left at 0 on purpose (slow to help, can overshoot after a burst).
+         */
+        public static final Double KP = 80.0;
+        public static final Double KI = 0.0;
+        public static final Double KD = 0.0;
+        public static final Double KF = 13.33;
 
         // ---- Gate (lets pollen into the flywheel) ----
         public static final double GATE_OPEN   = 0.61;
@@ -193,6 +209,16 @@ public final class RobotConstants {
 
         /** Each stick nudge moves the turret this much (0.02 = about 6 deg). */
         public static final double NUDGE_STEP = 0.02;
+
+        /**
+         * Turret speed limit (2026-12-26). true: the turret turns at most MAX_SPEED_DEG_PER_S
+         * toward wherever it is told to go (auto-aim, trim, presets, stick), instead of
+         * snapping there at full servo speed. Gentler on the gears, less shake.
+         * false: no limit, the servos go straight to the target (as before).
+         */
+        public static final boolean SPEED_LIMIT_ENABLED = true;
+        /** Top turret speed when SPEED_LIMIT_ENABLED (degrees per second). 2026-12-26: 180 -> 300. */
+        public static final double MAX_SPEED_DEG_PER_S = 300.0;
 
         /**
          * true:  tl = 1 - tr + TL_OFFSET  (servos turn opposite ways)
@@ -289,6 +315,9 @@ public final class RobotConstants {
 
         /** Red table file on the Control Hub (blue will be mirrored from it later). */
         public static final String RED_TABLE_FILE = "/sdcard/FIRST/biobuzz/aim_red.csv";
+
+        /** Shot log (V3 AutoAim Test, gamepad 1 dpad up = IN / down = MISS): one file, keeps growing. */
+        public static final String RED_SHOT_LOG_FILE = "/sdcard/FIRST/biobuzz/shots_red.csv";
 
         /** Auto-aim trim: degrees per gamepad 2 right-stick step (1.5 deg = about 0.005 tr). */
         public static final double AUTO_TRIM_STEP_DEG = 1.5;

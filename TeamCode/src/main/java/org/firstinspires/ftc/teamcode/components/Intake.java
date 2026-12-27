@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import org.firstinspires.ftc.teamcode.config.RobotConstants;
 import org.firstinspires.ftc.teamcode.config.RobotHardware;
 
@@ -31,6 +32,13 @@ import org.firstinspires.ftc.teamcode.config.RobotHardware;
  *  PLAY; nothing moves in INIT, FTC rule G403) and goes back UP when the OpMode stops.
  *  It works on its own: the intake mode doesn't change it.
  *
+ *  Ramp-full alert (2026-12-26, RobotConstants.Intake FULL_ALERT_*): call updateFullAlert()
+ *  once per loop. While COLLECTING (not feeding) it reads the front intake motor's current
+ *  every CURRENT_SAMPLE_MS; when it has stayed above FULL_ALERT_AMPS for FULL_ALERT_TIME_MS
+ *  it returns true ONCE (the OpMode rumbles the gamepads). It arms again after the current
+ *  has been below the limit for 1 s, or when the intake stops, reverses or feeds.
+ *  It never stops the intake by itself.
+ *
  *  Same four methods as every v3 subsystem: init(), update(), stop(), addTelemetry().
  * =====================================================================================
  */
@@ -46,6 +54,13 @@ public class Intake {
     private boolean feeding = false;
     private boolean flowerEngaged = false;
     private double flowerLastSent = Double.NaN;
+
+    // Ramp-full alert state
+    private double intakeAmps = 0;          // last front-intake reading (amps)
+    private long nextSampleMs = 0;
+    private long aboveSinceMs = 0;          // 0 = not above the limit
+    private long belowSinceMs = 0;          // 0 = not below the limit
+    private boolean fullAlerted = false;    // already warned for this fill
 
     public Intake(RobotHardware hw) {
         intake = hw.intake;
@@ -74,6 +89,7 @@ public class Intake {
         feeding = false;
         flowerEngaged = false;
         flowerLastSent = Double.NaN;    // first update() after PLAY sends UP
+        resetFullAlert();
     }
 
     // ---- Commands ----------------------------------------------------------------
@@ -148,6 +164,51 @@ public class Intake {
         sendFlower();
     }
 
+    // ---- Ramp-full alert ------------------------------------------------------------
+
+    /**
+     * Call once per loop (after update()). Returns true ONCE when the front intake's current
+     * has stayed above FULL_ALERT_AMPS for FULL_ALERT_TIME_MS while collecting.
+     */
+    public boolean updateFullAlert() {
+        if (!RobotConstants.Intake.FULL_ALERT_ENABLED || intake == null
+                || mode != Mode.COLLECT || feeding) {
+            resetFullAlert();
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        if (now < nextSampleMs) return false;
+        nextSampleMs = now + RobotConstants.Intake.CURRENT_SAMPLE_MS;
+
+        intakeAmps = intake.getCurrent(CurrentUnit.AMPS);
+        if (intakeAmps > RobotConstants.Intake.FULL_ALERT_AMPS) {
+            belowSinceMs = 0;
+            if (aboveSinceMs == 0) aboveSinceMs = now;
+            if (!fullAlerted && now - aboveSinceMs >= RobotConstants.Intake.FULL_ALERT_TIME_MS) {
+                fullAlerted = true;
+                return true;
+            }
+        } else {
+            aboveSinceMs = 0;
+            if (belowSinceMs == 0) belowSinceMs = now;
+            if (now - belowSinceMs >= 1000) fullAlerted = false;   // ramp emptied: warn again next time
+        }
+        return false;
+    }
+
+    /** True while the ramp-full alert is on (current high and already warned). */
+    public boolean isFullAlert() { return fullAlerted; }
+
+    /** Last front-intake current reading (amps); 0 when not collecting. */
+    public double getIntakeAmps() { return intakeAmps; }
+
+    private void resetFullAlert() {
+        intakeAmps = 0;
+        aboveSinceMs = 0;
+        belowSinceMs = 0;
+        fullAlerted = false;
+    }
+
     /** Both motors off, flower bar UP. */
     public void stop() {
         mode = Mode.OFF;
@@ -168,7 +229,11 @@ public class Intake {
             telemetry.addData("Intake", "MISSING %s%s",
                     intake == null ? "intake " : "", intake2 == null ? "intake2" : "");
         } else {
-            telemetry.addData("Intake", "%s%s", mode, feeding ? ", feeding" : "");
+            String amps = (mode == Mode.COLLECT && !feeding && RobotConstants.Intake.FULL_ALERT_ENABLED)
+                    ? String.format(java.util.Locale.US, "  %.1f A%s", intakeAmps,
+                            fullAlerted ? "  RAMP FULL" : "")
+                    : "";
+            telemetry.addData("Intake", "%s%s%s", mode, feeding ? ", feeding" : "", amps);
         }
         if (flowerBar == null) {
             telemetry.addData("Flower bar", "MISSING flowerBar");

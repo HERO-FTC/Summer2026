@@ -8,12 +8,19 @@ import org.firstinspires.ftc.teamcode.components.AimTable;
 import org.firstinspires.ftc.teamcode.components.Drive;
 import org.firstinspires.ftc.teamcode.components.Intake;
 import org.firstinspires.ftc.teamcode.components.Pinpoint;
+import org.firstinspires.ftc.teamcode.components.ShotLog;
 import org.firstinspires.ftc.teamcode.components.Shooter;
 import org.firstinspires.ftc.teamcode.components.Turret;
 import org.firstinspires.ftc.teamcode.config.AimSpotsRed;
 import org.firstinspires.ftc.teamcode.config.PoseStorage;
 import org.firstinspires.ftc.teamcode.config.RobotConstants;
 import org.firstinspires.ftc.teamcode.config.RobotHardware;
+
+import com.qualcomm.robotcore.hardware.VoltageSensor;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 /*
  * =====================================================================================
@@ -46,12 +53,21 @@ import org.firstinspires.ftc.teamcode.config.RobotHardware;
  *    RB / LB              auto-speed ON: offset +2% / -2% (kept everywhere)
  *                         auto-speed OFF: speed +2% / -2%, as in the TeleOp
  *    A / Y                fixed 50% / 52%; this turns auto-speed OFF (X turns it back on)
+ *    dpad up / down       SHOT LOG: save one row as IN / MISS (2026-12-26) to
+ *                         RobotConstants.Aim.RED_SHOT_LOG_FILE (one file, keeps growing):
+ *                         position, heading, zone, aim point, distance, turret angle,
+ *                         trim, servo value, flywheel %, target and actual rpm, hood,
+ *                         battery voltage.
  *  GAMEPAD 2: same as the TeleOp, except the turret:
  *    B (Circle)           auto-aim ON / OFF
  *    right stick X        auto-aim ON: trim (1.5 deg per step, kept everywhere)
  *                         auto-aim OFF: nudge the turret by hand, as in the TeleOp
  *    Back (Share)         trim back to 0
  *    dpad up/left/right/down   turret preset; this turns auto-aim OFF (B turns it back on)
+ *
+ *  RAMP-FULL ALERT (2026-12-26): while collecting, if the front intake's current stays above
+ *  RobotConstants.Intake.FULL_ALERT_AMPS (2.5 A, about 5 balls) for 0.5 s, both gamepads
+ *  rumble (3 blips) and the Intake line says RAMP FULL. The intake keeps running.
  *
  *  INIT moves nothing (G403). Servos get their first command after PLAY.
  * =====================================================================================
@@ -85,6 +101,16 @@ public class AutoAimTest extends LinearOpMode {
         final double safeMinDeg = Turret.angleForPosition(RobotConstants.Turret.SAFE_MIN);
         final double safeMaxDeg = Turret.angleForPosition(RobotConstants.Turret.SAFE_MAX);
 
+        // Shot log (gamepad 1 dpad up = IN, down = MISS): one row per press
+        ShotLog shotLog = new ShotLog(RobotConstants.Aim.RED_SHOT_LOG_FILE,
+                "shot", "time", "result", "x_in", "y_in", "heading_deg", "zone",
+                "aim_mode", "aim_x", "aim_y", "dist_in", "auto_aim", "aim_status",
+                "turret_cmd_deg", "turret_real_deg", "trim_deg", "turret_tr", "turret_moving",
+                "speed_pct", "target_rpm", "top_rpm", "bottom_rpm", "flywheel_on",
+                "auto_speed", "speed_offset", "hood", "battery_v");
+        String shotMsg = String.format(Locale.US, "%d shots in file  (GP1 dpad up = IN, down = MISS)",
+                shotLog.getShots());
+
         drive.init();
         intake.init();       // motors stopped; after PLAY: flower bar UP
         shooter.init();      // flywheel off; after PLAY: gate closed, brake off, hood default
@@ -106,6 +132,7 @@ public class AutoAimTest extends LinearOpMode {
         // Button edge detection (a press counts once)
         Edge g1Rb = new Edge(), g1Lb = new Edge(), g1A = new Edge(), g1Y = new Edge();
         Edge g1Back = new Edge(), g1B = new Edge(), g1X = new Edge();
+        Edge g1Up = new Edge(), g1Down = new Edge();
         Edge g2A = new Edge(), g2Y = new Edge(), g2X = new Edge(), g2B = new Edge();
         Edge g2Rb = new Edge(), g2Lb = new Edge(), g2Back = new Edge();
         StickRepeater hoodStick = new StickRepeater();
@@ -127,6 +154,7 @@ public class AutoAimTest extends LinearOpMode {
             telemetry.addLine("GP2: B auto-aim on/off, right stick trim, Back trim 0");
             telemetry.addLine("GP1 B: aim mode POINT / TABLE (starts POINT)");
             telemetry.addLine("GP1 X: auto-speed on/off (starts ON), RB/LB offset");
+            telemetry.addData("Shot log", shotMsg);
             telemetry.update();
         }
         if (isStopRequested()) return;
@@ -255,7 +283,38 @@ public class AutoAimTest extends LinearOpMode {
                 shooter.update();
                 turret.update();
 
-                // 7. Telemetry
+                // Ramp-full alert: both gamepads rumble once (RobotConstants.Intake FULL_ALERT_*)
+                if (intake.updateFullAlert()) {
+                    gamepad1.rumbleBlips(3);
+                    gamepad2.rumbleBlips(3);
+                }
+
+                // 7. Shot log: gamepad 1 dpad up = IN, down = MISS (one row per press)
+                boolean logIn = g1Up.pressed(gamepad1.dpad_up);
+                boolean logMiss = g1Down.pressed(gamepad1.dpad_down);
+                if (logIn || logMiss) {
+                    String result = logIn ? "IN" : "MISS";
+                    double x = pinpoint.getX(), y = pinpoint.getY(), h = pinpoint.getHeadingDeg();
+                    double ax = aimPointX(y), ay = aimPointY(y);
+                    double realDeg = Double.isNaN(aimCmdDeg) ? Double.NaN
+                            : RobotConstants.Aim.TURRET_AIM_SCALE * aimCmdDeg - RobotConstants.Aim.TURRET_AIM_OFFSET_DEG;
+                    int n = shotLog.save(
+                            shotLog.nextShotNumber(),
+                            new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date()),
+                            result, x, y, h, AimTable.zoneOf(y),
+                            usePoint ? "POINT" : "TABLE", ax, ay, Math.hypot(ax - x, ay - y),
+                            autoAim ? "ON" : "OFF", aimStatus,
+                            aimCmdDeg, realDeg, trimDeg, turret.getPosition(), turret.isMoving() ? "yes" : "no",
+                            shooter.getSpeedPercent(), shooter.getTargetRpm(),
+                            shooter.getRpmTop(), shooter.getRpmBottom(), shooter.isFlywheelOn() ? "yes" : "no",
+                            autoSpeed ? "ON" : "OFF", speedOffset, shooter.getHood(), batteryVolts());
+                    shotMsg = n > 0
+                            ? String.format(Locale.US, "saved shot #%d (%s)  (GP1 dpad up = IN, down = MISS)", n, result)
+                            : "NOT SAVED: " + shotLog.getLastError();
+                }
+
+                // 8. Telemetry
+                telemetry.addData("Shot log", shotMsg);
                 // (Shooting rule telemetry, commented out with the rule above)
                 // if (wantShot && !canShoot) {
                 //     telemetry.addData("Shoot", intake.getMode() == Intake.Mode.REVERSE
@@ -340,6 +399,16 @@ public class AutoAimTest extends LinearOpMode {
         double f = RobotConstants.Aim.TURRET_PIVOT_FORWARD_IN, l = RobotConstants.Aim.TURRET_PIVOT_LEFT_IN;
         return new double[] { x + f * Math.cos(h) - l * Math.sin(h),
                               y + f * Math.sin(h) + l * Math.cos(h) };
+    }
+
+    /** Lowest battery voltage the hubs report (0 if none found). */
+    private double batteryVolts() {
+        double v = Double.POSITIVE_INFINITY;
+        for (VoltageSensor s : hardwareMap.voltageSensor) {
+            double r = s.getVoltage();
+            if (r > 0) v = Math.min(v, r);
+        }
+        return Double.isInfinite(v) ? 0.0 : v;
     }
 
     /** Gamepad 1 Back: the robot is at the RESET spot, so set the pose there. */

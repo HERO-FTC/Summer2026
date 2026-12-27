@@ -32,6 +32,11 @@ import org.firstinspires.ftc.teamcode.config.RobotHardware;
  *  Pushing the stick RIGHT moves toward the RIGHT preset (same as MainTeleOp11_20).
  *  Later: aiming logic can call setPosition() directly.
  *
+ *  Speed limit (RobotConstants.Turret.SPEED_LIMIT_ENABLED / MAX_SPEED_DEG_PER_S): every
+ *  command above only sets the TARGET. update() then moves the servos toward it at most
+ *  MAX_SPEED_DEG_PER_S, in small steps each loop (using the real time between loops).
+ *  With the limit off, update() sends the target straight away, as before.
+ *
  *  Same four methods as every v3 subsystem: init(), update(), stop(), addTelemetry().
  * =====================================================================================
  */
@@ -42,7 +47,9 @@ public class Turret {
     private final Servo tr;         // turret servo RIGHT, config "tr"
     private final Servo tl;         // turret servo LEFT,  config "tl" (mirrored)
 
-    private double position = FRONT;            // tr's position
+    private double position = FRONT;            // tr's TARGET position (where it is told to go)
+    private double sentPosition = Double.NaN;   // tr's position actually being sent (speed-limited)
+    private long lastUpdateNs = 0;
     private Preset preset = Preset.FRONT;
     private double lastSentTr = Double.NaN, lastSentTl = Double.NaN;
 
@@ -66,6 +73,8 @@ public class Turret {
         position = FRONT;
         stickDirection = 0;
         lastSentTr = lastSentTl = Double.NaN;   // first update() after PLAY sends it
+        sentPosition = Double.NaN;              // first update() after PLAY goes straight to the target
+        lastUpdateNs = 0;
         if (!ENABLED) {                          // not tuned yet: both servos limp, no signal
             limp(tr);
             limp(tl);
@@ -135,6 +144,12 @@ public class Turret {
 
     public double getPosition() { return position; }
 
+    /** tr's position being sent right now (lags the target while the speed limit is moving it). */
+    public double getSentPosition() { return Double.isNaN(sentPosition) ? position : sentPosition; }
+
+    /** True while the speed limit is still moving the turret toward its target. */
+    public boolean isMoving() { return !Double.isNaN(sentPosition) && sentPosition != position; }
+
     // ---- Servo value <-> turret angle (measured table RobotConstants.Turret.ANGLE_TR / ANGLE_DEG) ----
     // Degrees: 0 = robot front, + = left (anticlockwise), - = right. Straight lines between
     // the measured points; outside the table, the end point is used.
@@ -168,9 +183,27 @@ public class Turret {
 
     // ---- Loop ----------------------------------------------------------------------
 
-    /** Call once per loop: sends both servo positions (only when they change). */
+    /** Call once per loop: moves toward the target (speed-limited) and sends both servos. */
     public void update() {
         if (!ENABLED) return;      // RobotConstants.Turret.ENABLED = false: send nothing
+        long now = System.nanoTime();
+        double dt = lastUpdateNs == 0 ? 0.0 : (now - lastUpdateNs) / 1e9;
+        lastUpdateNs = now;
+        dt = Math.min(dt, 0.1);    // a long pause (e.g. a slow loop) never becomes one big jump
+
+        if (!SPEED_LIMIT_ENABLED || Double.isNaN(sentPosition)) {
+            sentPosition = position;                       // no limit, or first send after PLAY
+        } else if (sentPosition != position) {
+            // Step in DEGREES (the servo table is not a straight line), at most MAX_SPEED * dt
+            double cur = angleForPosition(sentPosition);
+            double tgt = angleForPosition(position);
+            double maxStep = MAX_SPEED_DEG_PER_S * dt;
+            if (Math.abs(tgt - cur) <= maxStep) {
+                sentPosition = position;                   // close enough: land exactly on target
+            } else {
+                sentPosition = limit(positionForAngle(cur + Math.signum(tgt - cur) * maxStep));
+            }
+        }
         send();
     }
 
@@ -190,7 +223,13 @@ public class Turret {
                     tr == null ? "tr " : "", tl == null ? "tl" : "");
             return;
         }
-        telemetry.addData("Turret", "%s  tr %.2f  tl %.2f", preset, position, tlPosition());
+        if (isMoving()) {
+            telemetry.addData("Turret", "%s  tr %.2f -> %.2f  tl %.2f  (moving, limit %.0f deg/s)",
+                    preset, sentPosition, position, tlPosition(sentPosition), MAX_SPEED_DEG_PER_S);
+        } else {
+            telemetry.addData("Turret", "%s  tr %.2f  tl %.2f%s", preset, position,
+                    tlPosition(position), SPEED_LIMIT_ENABLED ? "" : "  (no speed limit)");
+        }
     }
 
     // ---------------------------------------------------------------------------------
@@ -200,16 +239,18 @@ public class Turret {
         if (s instanceof ServoImplEx) ((ServoImplEx) s).setPwmDisable();
     }
 
-    /** tl's command for tr's current position: mirrored if set, plus the offset. */
-    private double tlPosition() {
-        double p = TL_MIRRORED ? 1.0 - position : position;
+    /** tl's command for a tr position: mirrored if set, plus the offset. */
+    private static double tlPosition(double trPos) {
+        double p = TL_MIRRORED ? 1.0 - trPos : trPos;
         return clamp01(p + TL_OFFSET);
     }
 
+    /** Sends sentPosition (tr) and its tl partner, only when they change. */
     private void send() {
-        double pTl = tlPosition();
-        if (tr != null && position != lastSentTr) { tr.setPosition(position); lastSentTr = position; }
-        if (tl != null && pTl != lastSentTl)      { tl.setPosition(pTl);      lastSentTl = pTl; }
+        double pTr = sentPosition;
+        double pTl = tlPosition(pTr);
+        if (tr != null && pTr != lastSentTr) { tr.setPosition(pTr); lastSentTr = pTr; }
+        if (tl != null && pTl != lastSentTl) { tl.setPosition(pTl); lastSentTl = pTl; }
     }
 
     private static double limit(double p) {
