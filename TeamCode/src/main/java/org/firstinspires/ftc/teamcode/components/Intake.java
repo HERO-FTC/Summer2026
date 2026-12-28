@@ -39,6 +39,10 @@ import org.firstinspires.ftc.teamcode.config.RobotHardware;
  *  has been below the limit for 1 s, or when the intake stops, reverses or feeds.
  *  It never stops the intake by itself.
  *
+ *  Powers (2026-12-28): from RobotConstants.Intake by default. setPowers(...) lets an OpMode
+ *  use its own (the red test autos do, so teammates can tune them there). Nothing else
+ *  calls it, so every other OpMode keeps the RobotConstants values.
+ *
  *  Same four methods as every v3 subsystem: init(), update(), stop(), addTelemetry().
  * =====================================================================================
  */
@@ -55,6 +59,11 @@ public class Intake {
     private boolean flowerEngaged = false;
     private double flowerLastSent = Double.NaN;
 
+    // Motor powers (default RobotConstants.Intake; setPowers() can change them)
+    private double intakePower = RobotConstants.Intake.INTAKE_POWER;
+    private double intake2CollectFraction = RobotConstants.Intake.INTAKE2_COLLECT_FRACTION;
+    private double intake2FeedPower = RobotConstants.Intake.INTAKE2_FEED_POWER;
+
     // Ramp-full alert state
     private double intakeAmps = 0;          // last front-intake reading (amps)
     private long nextSampleMs = 0;
@@ -66,6 +75,18 @@ public class Intake {
         intake = hw.intake;
         intake2 = hw.intake2;
         flowerBar = hw.flowerBar;
+    }
+
+    /**
+     * Use these powers instead of RobotConstants.Intake (2026-12-28, for tuning in an OpMode).
+     * @param intakePwr            front intake power while collecting (0..1)
+     * @param intake2CollectFrac   intake2 while collecting, as a fraction of the intake power
+     * @param intake2Feed          intake2 power while feeding (gate open)
+     */
+    public void setPowers(double intakePwr, double intake2CollectFrac, double intake2Feed) {
+        intakePower = intakePwr;
+        intake2CollectFraction = intake2CollectFrac;
+        intake2FeedPower = intake2Feed;
     }
 
     /**
@@ -135,8 +156,8 @@ public class Intake {
 
     /** Call once per loop: sends this loop's motor powers and the flower bar position. */
     public void update() {
-        double p = RobotConstants.Intake.INTAKE_POWER;
-        double collect2 = RobotConstants.Intake.INTAKE2_COLLECT_FRACTION * p;
+        double p = intakePower;
+        double collect2 = intake2CollectFraction * p;
 
         double intakePower;
         double intake2Power;
@@ -154,9 +175,7 @@ public class Intake {
                 intake2Power = 0;
         }
         if (feeding) {
-            intake2Power = (mode == Mode.REVERSE)
-                    ? -RobotConstants.Intake.INTAKE2_FEED_POWER
-                    : RobotConstants.Intake.INTAKE2_FEED_POWER;
+            intake2Power = (mode == Mode.REVERSE) ? -intake2FeedPower : intake2FeedPower;
         }
 
         if (intake != null) intake.setPower(intakePower);
