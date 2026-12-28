@@ -44,6 +44,8 @@ public final class RobotConstants {
         public static final String TURRET_RIGHT = "tr";
         public static final String TURRET_LEFT  = "tl";
         public static final String FLOWER_BAR = "flowerBar";
+        /** Limelight 3A, mounted on the turret (2026-12-27). Same name as the team's code. */
+        public static final String LIMELIGHT = "limelight";
 
         private Names() {}
     }
@@ -89,7 +91,7 @@ public final class RobotConstants {
 
         // ---- Flower bar (servo "flowerBar", part of the intake) ----
         // 2026-12-21: set on the robot. UP = 0.00, ENGAGED (down) = 0.99.
-        public static final double FLOWER_UP      = 0.10;   // 2026-12-26: 0.20 -> 0.10, higher (0.0 = all the way up)
+        public static final double FLOWER_UP      = 0.20;   // 2026-12-27: 0.10 -> 0.20 (0.0 = all the way up)
         public static final double FLOWER_ENGAGED = 0.70;   // down (gamepad 2 right trigger). 2026-12-26: limited to 0.70 for now (was 0.99)
 
         // ---- Ramp-full alert (2026-12-26) ----
@@ -342,8 +344,12 @@ public final class RobotConstants {
          * SCALE: the turret turns about 3% less than the measured angle table says.
          * No correction: OFFSET 0, SCALE 1.
          * History: 13.0 / 1 -> 13.1 / 0.905 (no pivot offset) -> 12.8 / 0.972 (with pivot).
+         * 2026-12-27: tried -2.2 (15 deg more to the right) after the 19:38 red shots needed
+         * -12 to -18 trim; it shot worse, so back to 12.8.
+         * 2026-12-27 21:45: turret adjusted (mechanical). With trim -7.5, 18 of 20 red shots
+         * went in all over the field, so -7.5 is built in here: 12.8 - 7.5 = 5.3.
          */
-        public static final double TURRET_AIM_OFFSET_DEG = 12.8;
+        public static final double TURRET_AIM_OFFSET_DEG = 5.3;   // was 12.8
         public static final double TURRET_AIM_SCALE = 0.972;
 
         /**
@@ -403,6 +409,28 @@ public final class RobotConstants {
         public static final double[] AUTO_SPEED_PERCENT = { 44, 46, 49, 51, 52, 53, 55, 56 };
 
         private Aim() {}
+    }
+
+    // =================================================================================
+    //  CAMERA  (Limelight on the turret, AprilTags on the hive; 2026-12-27)
+    //  Step 1 = logging only: the tags are shown and saved in the shot log, the turret
+    //  aim does not use them yet.
+    // =================================================================================
+    public static final class Camera {
+        /** Limelight pipelines (set up on the Limelight), one per hive cell. */
+        public static final int PIPELINE_RED_FAR       = 0;   // tags 30-33
+        public static final int PIPELINE_RED_AUDIENCE  = 1;   // tags 34-37
+        public static final int PIPELINE_BLUE_AUDIENCE = 2;   // tags 38-41
+        public static final int PIPELINE_BLUE_FAR      = 3;   // tags 42-45
+        /** First tag id of each pipeline's cell, by pipeline number (each cell = 4 tags). */
+        public static final int[] FIRST_TAG = { 30, 34, 38, 42 };
+        /** A result older than this (ms) counts as "no tags". */
+        public static final long MAX_AGE_MS = 100;
+        public static final int POLL_RATE_HZ = 100;
+        /** Field Y that splits audience / far for choosing the pipeline (middle of the field). */
+        public static final double FAR_PIPELINE_FROM_Y = 72.0;
+
+        private Camera() {}
     }
 
     // =================================================================================

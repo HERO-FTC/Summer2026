@@ -52,9 +52,8 @@ import java.util.Locale;
  *  or hums at an end, back off (or press X).
  * =====================================================================================
  */
-// 2026-12-27: hidden from the Driver Station (only the two AutoAim tests are shown).
-// Delete the @Disabled line below to show it again.
-@Disabled
+// 2026-12-27: shown again to test each servo's range alone (other servo limp).
+// Put @Disabled back above @TeleOp to hide it.
 @TeleOp(name = "V3 Turret Servo Tuner", group = "v3 Test")
 public class TurretServoTuner extends LinearOpMode {
 

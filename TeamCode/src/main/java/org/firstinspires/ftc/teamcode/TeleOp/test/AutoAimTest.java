@@ -10,6 +10,7 @@ import org.firstinspires.ftc.teamcode.components.Intake;
 import org.firstinspires.ftc.teamcode.components.Pinpoint;
 import org.firstinspires.ftc.teamcode.components.ShotLog;
 import org.firstinspires.ftc.teamcode.components.Shooter;
+import org.firstinspires.ftc.teamcode.components.TagCamera;
 import org.firstinspires.ftc.teamcode.components.Turret;
 import org.firstinspires.ftc.teamcode.config.AimSpotsRed;
 import org.firstinspires.ftc.teamcode.config.PoseStorage;
@@ -75,6 +76,13 @@ import java.util.Locale;
  *  RobotConstants.Intake.FULL_ALERT_AMPS (2.5 A, about 5 balls) for 0.5 s, both gamepads
  *  rumble (3 blips) and the Intake line says RAMP FULL. The intake keeps running.
  *
+ *  TAGS (2026-12-27, step 1 = LOGGING ONLY): the Limelight on the turret reads the hive
+ *  AprilTags of this alliance's cell: audience half -> audience cell, far half -> far cell
+ *  (pipeline picked automatically, RobotConstants.Camera). The "Tags" line shows what it
+ *  sees; each shot-log row also saves the tags (pipeline, count, ids, average tx/ty, age,
+ *  and per tag id:tx:distance). The turret aim does NOT use the tags yet.
+ *  New shot-log columns: an old log file with the old columns is renamed (..._before_...).
+ *
  *  INIT moves nothing (G403). Servos get their first command after PLAY.
  * =====================================================================================
  */
@@ -100,6 +108,7 @@ public class AutoAimTest extends LinearOpMode {
         Shooter shooter = new Shooter(hw);
         Turret turret = new Turret(hw);
         Pinpoint pinpoint = new Pinpoint(hardwareMap);
+        TagCamera tagCam = new TagCamera(hardwareMap);
         AimTable table = AimTable.fromRows("built-in AimSpotsRed", AimSpotsRed.SPOTS);
 
         // Auto-aim state
@@ -120,9 +129,11 @@ public class AutoAimTest extends LinearOpMode {
                 "aim_mode", "aim_x", "aim_y", "dist_in", "auto_aim", "aim_status",
                 "turret_cmd_deg", "turret_real_deg", "trim_deg", "turret_tr", "turret_moving",
                 "speed_pct", "target_rpm", "top_rpm", "bottom_rpm", "flywheel_on",
-                "auto_speed", "speed_offset", "hood", "battery_v");
+                "auto_speed", "speed_offset", "hood", "battery_v",
+                "tag_pipeline", "tag_count", "tag_ids", "tag_tx", "tag_ty", "tag_age_ms", "tag_detail");
         String shotMsg = String.format(Locale.US, "%d shots in file  (GP1 dpad up = IN, down = MISS)",
                 shotLog.getShots());
+        if (shotLog.getNote() != null) shotMsg += "  [" + shotLog.getNote() + "]";
 
         drive.init();
         intake.init();       // motors stopped; after PLAY: flower bar UP
@@ -132,6 +143,7 @@ public class AutoAimTest extends LinearOpMode {
         telemetry.addLine("Calibrating Pinpoint - keep the robot STILL");
         telemetry.update();
         pinpoint.init();     // re-zero IMU, then start pose from RobotConstants.Pinpoint
+        tagCam.start(TagCamera.pipelineFor(blue, false));   // camera only, nothing moves
 
         // Start pose: hand-off from the last auto if it is recent, else the default start
         String poseFrom;
@@ -154,6 +166,7 @@ public class AutoAimTest extends LinearOpMode {
         // Wait for PLAY, showing the live position so drivers can check the Pinpoint
         while (opModeInInit()) {
             pinpoint.update();
+            updateTags(tagCam, pinpoint.getY());
             if (g1Back.pressed(gamepad1.back || gamepad1.share)) {
                 poseFrom = resetPose(pinpoint);
             }
@@ -170,6 +183,7 @@ public class AutoAimTest extends LinearOpMode {
             telemetry.addLine("GP1 B: aim mode POINT / TABLE (starts POINT)");
             telemetry.addLine("GP1 X: auto-speed on/off (starts ON), RB/LB offset");
             telemetry.addData("Shot log", shotMsg);
+            tagCam.addTelemetry(telemetry);
             telemetry.update();
         }
         if (isStopRequested()) return;
@@ -181,6 +195,7 @@ public class AutoAimTest extends LinearOpMode {
                 // 1. Fresh sensor readings for this loop (one bulk read per hub)
                 hw.clearBulkCache();
                 pinpoint.update();   // robot position (display only for now)
+                updateTags(tagCam, pinpoint.getY());   // tags: logging only, not used for aim
 
                 // 2. Driver (gamepad 1)
                 drive.setInput(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x,
@@ -322,7 +337,9 @@ public class AutoAimTest extends LinearOpMode {
                             aimCmdDeg, realDeg, trimDeg, turret.getPosition(), turret.isMoving() ? "yes" : "no",
                             shooter.getSpeedPercent(), shooter.getTargetRpm(),
                             shooter.getRpmTop(), shooter.getRpmBottom(), shooter.isFlywheelOn() ? "yes" : "no",
-                            autoSpeed ? "ON" : "OFF", speedOffset, shooter.getHood(), batteryVolts());
+                            autoSpeed ? "ON" : "OFF", speedOffset, shooter.getHood(), batteryVolts(),
+                            tagCam.getPipeline(), tagCam.getCount(), tagCam.getIds(),
+                            tagCam.getTx(), tagCam.getTy(), tagCam.getAgeMs(), tagCam.getDetail());
                     shotMsg = n > 0
                             ? String.format(Locale.US, "saved shot #%d (%s)  (GP1 dpad up = IN, down = MISS)", n, result)
                             : "NOT SAVED: " + shotLog.getLastError();
@@ -348,6 +365,7 @@ public class AutoAimTest extends LinearOpMode {
                                 shooter.getSpeedPercent(), speedDist, speedOffset)
                         : String.format("OFF %d%%  (GP1 X = on)", shooter.getSpeedPercent()));
                 telemetry.addData("Zone", AimTable.zoneOf(pinpoint.getY()));
+                tagCam.addTelemetry(telemetry);
                 shooter.addTelemetry(telemetry);
                 pinpoint.addTelemetry(telemetry);
                 telemetry.addData("Pose from", poseFrom);
@@ -363,7 +381,14 @@ public class AutoAimTest extends LinearOpMode {
             intake.stop();       // motors off, flower bar UP
             shooter.stop();      // flywheel off, gate closed, brake released
             turret.stop();
+            tagCam.stop();
         }
+    }
+
+    /** Tags: this alliance's cell for the half of the field the robot is in, then read. */
+    private void updateTags(TagCamera tagCam, double y) {
+        tagCam.setPipeline(TagCamera.pipelineFor(blue, y >= RobotConstants.Camera.FAR_PIPELINE_FROM_Y));
+        tagCam.update();
     }
 
     // =================================================================================
