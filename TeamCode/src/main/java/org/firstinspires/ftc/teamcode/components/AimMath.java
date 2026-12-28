@@ -56,4 +56,20 @@ public final class AimMath {
     public static double distanceTo(double x, double y, double aimX, double aimY) {
         return Math.hypot(aimX - x, aimY - y);
     }
+
+    /** Flywheel percent for a distance, from the TeleOp's speed table (RobotConstants.Aim
+     *  AUTO_SPEED_DIST_IN / AUTO_SPEED_PERCENT), straight lines between rows, rounded. */
+    public static int speedPercentFor(double distIn) {
+        double[] xs = RobotConstants.Aim.AUTO_SPEED_DIST_IN, ys = RobotConstants.Aim.AUTO_SPEED_PERCENT;
+        double pct;
+        if (distIn <= xs[0]) pct = ys[0];
+        else if (distIn >= xs[xs.length - 1]) pct = ys[ys.length - 1];
+        else {
+            int i = 1;
+            while (distIn > xs[i]) i++;
+            double f = (distIn - xs[i - 1]) / (xs[i] - xs[i - 1]);
+            pct = ys[i - 1] + f * (ys[i] - ys[i - 1]);
+        }
+        return (int) Math.round(pct);
+    }
 }
