@@ -437,12 +437,18 @@ public final class RobotConstants {
     //  AUTO  (shared by the autonomous OpModes; values from the team's RoboInit, 2026-12-24)
     // =================================================================================
     public static final class Auto {
-        /** Flywheel speed for the preload shot, percent of MAX_RPM (53% = 3180 rpm). */
-        public static final int SHOOTER_SPEED_PERCENT = 53;
+        /** Flywheel speed for the preload shot, percent of MAX_RPM (51% = 3060 rpm).
+         *  2026-12-28: 53 -> 51; at 53% the 1HB preloads overshot, 51% went in from the
+         *  1HB start in the TeleOp (48 in from the aim point). Fixed value, not auto-speed. */
+        public static final int SHOOTER_SPEED_PERCENT = 51;
         /** After PLAY: flywheel spins this long before the gate opens. */
-        public static final double SPINUP_SECONDS = 6.0;
+        public static final double SPINUP_SECONDS = 3.0;   // 2026-12-28: was 6.0
         /** After PLAY: intake starts collecting at this time (before the gate opens). */
-        public static final double INTAKE_START_SECONDS = 4.0;
+        public static final double INTAKE_START_SECONDS = 2.0;   // 2026-12-28: was 4.0
+        /** 1HB preload: extra turret angle (degrees, + = left) on top of the auto-aim.
+         *  2026-12-28: from the 1HB start (104.9, 135.8, 0 deg) the preloads went to the right
+         *  of the hive; in the blue AutoAim TeleOp at the same pose, trim +10.5 went in. */
+        public static final double PRELOAD_TRIM_DEG = 10.5;
         /** Pedro max power while driving through the garden to pick up. */
         public static final double GARDEN_PICKUP_POWER = 0.40;
 
