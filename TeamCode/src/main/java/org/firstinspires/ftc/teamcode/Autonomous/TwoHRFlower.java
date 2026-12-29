@@ -73,7 +73,7 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
  *  it will not all fit.
  *
  *  Tuned 2026-12-28: PRELOAD_TRIM_DEG 10.5, drive/garden/push power 0.95, lane x 26,
- *  park y 91.4, FLOWER_GAP_IN -3. FAR_TRIM_DEG still 0.
+ *  park y 91.4, RED_FLOWER_GAP_IN -3. FAR_TRIM_DEG still 0.
  * =====================================================================================
  */
 @Autonomous(name = "2HR Flower", group = "Pedro Pathing")
@@ -105,7 +105,7 @@ public class TwoHRFlower extends OpMode {
     // ---- Flower 2 (on the red wall, center 48 in from the audience wall) ----
     private static final double FLOWER_Y = 48.0;
     /** Robot center x at the END of the slow drive-in: 6 - 3 + 4.5 + 8.9 = 16.4. */
-    private static final double FLOWER_STOP_X = flowerCenterFromWall(FLOWER_GAP_IN);
+    private static final double FLOWER_STOP_X = flowerCenterFromWall(RED_FLOWER_GAP_IN);
     /** Robot center x at the strafe spot (12 in short): 6 + 12 + 4.5 + 8.9 = 31.4. */
     private static final double FLOWER_STRAFE_X = flowerCenterFromWall(FLOWER_STRAFE_GAP_IN);
 

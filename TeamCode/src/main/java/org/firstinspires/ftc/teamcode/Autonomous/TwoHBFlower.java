@@ -37,9 +37,10 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
  *
  *  After the 2HB audience shot at (116, 14):
  *  6. FLOWER (ON): gate closes, flywheel KEEPS running, intake collects; STRAFE straight to
- *     (FLOWER_STRAFE_X, FLOWER_Y) = (112.6, 96), 12 in short of the flower base.
+ *     (FLOWER_STRAFE_X, FLOWER_Y) = (112.6, 93), 12 in short of the flower base
+ *     (3 in right of the flower center, 12/29).
  *  7. FLOWER BAR DOWN (ON): flower bar to ENGAGED, wait FLOWER_BAR_DOWN_S.
- *     7b. SLOW DRIVE-IN (ON): forward at FLOWER_POWER to FLOWER_STOP_X (127.6) (FLOWER_MAX_S
+ *     7b. SLOW DRIVE-IN (ON): forward at FLOWER_POWER to FLOWER_STOP_X (129.6) (FLOWER_MAX_S
  *     at most).
  *  8. HOLD (ON): robot still, intake running, FLOWER_HOLD_S.
  *     8b. BACK OUT (ON): with the bar still DOWN back to FLOWER_STRAFE_X at
@@ -52,7 +53,7 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
  *  commented out there.
  *  FAILSAFE: at PARK_DEADLINE_S (25 s) it parks from wherever it is, also from the
  *  flower. Garden times as red (sweep 2 s + hold 1 s, AutoConstants).
- *  FLOWER_BASE_DEPTH_IN (6) is a guess from a photo; FLOWER_GAP_IN -3 is the red tested value.
+ *  FLOWER_BASE_DEPTH_IN (6) is a guess from a photo; drive-in gap: BLUE_FLOWER_GAP_IN (AutoConstants).
  * =====================================================================================
  *
  *  Below: the 2HB header.
@@ -161,9 +162,11 @@ public class TwoHBFlower extends OpMode {
     private static final double AUDIENCE_SHOT_Y = 14.0;
 
     // ---- Flower (on the BLUE wall, center 48 in from the far wall) ----
-    private static final double FLOWER_Y = 96.0;              // flower center: 144 - 48
-    /** Robot center x at the end of the drive-in: 144 - (6 - 3 + 4.5 + 8.9) = 127.6. */
-    private static final double FLOWER_STOP_X = 144.0 - flowerCenterFromWall(FLOWER_GAP_IN);
+    /** Robot line at the flower. Flower center is 96 (144 - 48); 12/29: 3 in to the robot's
+     *  right (toward the audience wall) -> 93. */
+    private static final double FLOWER_Y = 93.0;
+    /** Robot center x at the end of the drive-in: 144 - (6 - 5 + 4.5 + 8.9) = 129.6. */
+    private static final double FLOWER_STOP_X = 144.0 - flowerCenterFromWall(BLUE_FLOWER_GAP_IN);
     /** Robot center x at the strafe spot (12 in short): 144 - (6 + 12 + 4.5 + 8.9) = 112.6. */
     private static final double FLOWER_STRAFE_X = 144.0 - flowerCenterFromWall(FLOWER_STRAFE_GAP_IN);
 

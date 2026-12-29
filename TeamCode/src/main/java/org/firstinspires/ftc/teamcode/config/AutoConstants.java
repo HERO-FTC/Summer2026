@@ -61,8 +61,11 @@ public final class AutoConstants {
     // ---- Flower (2HR Flower and 2HB Flower) ----
     /** How far the flower's black base sticks out from its wall. GUESS from a photo: measure. */
     public static final double FLOWER_BASE_DEPTH_IN = 6.0;
-    /** Flower bar to base at the END of the slow drive-in (negative = further in). Tested -3. */
-    public static final double FLOWER_GAP_IN = -3.0;
+    /** Flower bar to base at the END of the slow drive-in, per color (12/29): 0 = touching the
+     *  base, negative = further in toward the wall (more negative = closer to the fence).
+     *  Robot center from the wall = base depth + gap + flower bar + half length. */
+    public static final double RED_FLOWER_GAP_IN = -3.0;    // 2HR Flower, 1LR Flower (tested -3)
+    public static final double BLUE_FLOWER_GAP_IN = -6.0;   // 2HB Flower (12/29: -3 -> -5, 2 in further)
     /** Flower bar to base at the strafe spot: room to lower the bar. */
     public static final double FLOWER_STRAFE_GAP_IN = 12.0;
     public static final double FLOWER_BAR_DOWN_S = 0.5;      // wait for the bar to come down
