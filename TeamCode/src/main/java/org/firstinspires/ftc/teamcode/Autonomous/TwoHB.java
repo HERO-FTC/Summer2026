@@ -1,7 +1,6 @@
 package org.firstinspires.ftc.teamcode.Autonomous;
 
 import com.pedropathing.follower.Follower;
-import com.pedropathing.geometry.BezierCurve;
 import com.pedropathing.geometry.BezierLine;
 import com.pedropathing.geometry.Pose;
 import com.pedropathing.paths.PathChain;
@@ -19,7 +18,16 @@ import org.firstinspires.ftc.teamcode.config.PoseStorage;
 import org.firstinspires.ftc.teamcode.config.RobotHardware;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 
+import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
+
 /*
+ * 2026-12-28 (late): SHARED settings (robot size, preload timing / speed / trim, intake
+ * powers, garden, drive and push powers, second-shot and flower settings) now come from
+ * config/AutoConstants, the same values as the red autos: change them THERE. This file keeps
+ * only the blue / this-auto specific values (positions, aim point, pipelines, switches).
+ * Removed: the old crossing curve, the unused DRIVE_POWER 0.90 and PRELOAD_TEST_EXTRA_SECONDS.
+ * The history below uses the old names in places.
+ *
  * 2HB (2026-12-28): a copy of 1HB (preload, garden sweep, same timings and settings), but
  * instead of parking it drives straight down to the AUDIENCE side and SHOOTS the garden
  * balls into the blue audience hive.
@@ -90,64 +98,37 @@ import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
  *      TeleOp starts with an exact X (Y and heading stay from the odometry).
  * Built at the end of the garden hold from the robot's REAL pose (the sweep may stop at the
  * wall before its end point). Park spot from the field photos 12/28: next to the blue wall,
- * close to the original 1HB park (132.9, 47.6). Driven at PARK_POWER (lowered for testing).
+ * close to the original 1HB park (132.9, 47.6). Driven at PARK_POWER (0.95, as red, 12/28).
  *
  * 2026-12-28 preload trim: + RobotConstants.Auto.PRELOAD_TRIM_DEG (+10.5, to the left) on top
  * of the aim. Found in the blue AutoAim TeleOp at the 1HB start pose: trim +10.5 went in.
  */
 @Autonomous(name = "2HB", group = "Pedro Pathing")
 public class TwoHB extends OpMode {
-    private static final double AUTO_LIMIT_SECONDS = 30.0;
-    private static final double FEED_SECONDS = 3.0;   // 2026-12-28: 1.0 -> 2.0 -> 3.0 (2 s still left the 4th ball)
-    /** TEMPORARY for the preload-only test (2026-12-28): keep feeding this much longer before
-     *  everything stops, to see if the 4th ball comes out. Set to 0 (or delete) when the
-     *  rest of the paths are turned back on. */
-    private static final double PRELOAD_TEST_EXTRA_SECONDS = 0.0;   // was 2.0 (preload-only test)
-    /** Garden sweep time limit: if the wall stops the robot before the end point, Pedro would
-     *  keep pushing; after this long the sweep is ended and the garden hold starts. */
-    private static final double SWEEP_MAX_SECONDS = 3.0;
-    private static final double GARDEN_HOLD_SECONDS = 2.0;   // 2026-12-28: 1.0 -> 3.0 -> 2.0
-    private static final double DRIVE_POWER = 0.90;
+    // ---- Shared values come from config/AutoConstants (robot size, preload, intake powers,
+    //      garden, drive / push, second shot, flower). Change them THERE. ----
 
-    // Drive legs from the OneDrive copy of 2-Tip-Blue.pp, moved by (-15.76, +4.79) on
-    // 2026-12-28 to the measured start (see the header). Old values in the comments.
+    // ---- Start (measured 12/28): facing the blue wall, left side on the far wall, back on
+    //      the seam 48 in from the blue wall: x = 144 - 48 + 8.9, y = 144 - 8.2 ----
     private final Pose start = new Pose(104.9, 135.8, Math.toRadians(0.0));        // was (120.66, 131.01)
-    // Garden end, 2026-12-28: the 10.5 in sweep stopped about 20 in short of the garden
-    // balls. Now the front of the drive frame stops GARDEN_END_FRONT_GAP_IN from the blue wall
-    // (the flower bar sticks out about 4.5 in more): x = 144 - gap - 8.9 (half length).
-    private static final double GARDEN_END_FRONT_GAP_IN = -3.0;  // 2026-12-28: 5.0 -> 2.0 -> -3.0 (5 in further). Past the
-    // wall on paper: if the wall stops the robot first, the sweep ends after SWEEP_MAX_SECONDS.
-    private final Pose gardenEnd = new Pose(144.0 - GARDEN_END_FRONT_GAP_IN - 8.9, 135.8,
-            Math.toRadians(0.0));                                                    // x 138.1, sweep 33.2 in (was 115.39)
-    private final Pose crossingControl = new Pose(89.24, 34.79);                    // was (105.0, 30.0)
-    private final Pose end = new Pose(117.11, 52.38, Math.toRadians(0.0));          // was (132.875, 47.59)
+    /** Garden end: front of the drive frame GARDEN_END_FRONT_GAP_IN from the blue wall (past it
+     *  on paper; SWEEP_MAX_S ends the sweep): x = 144 - gap - half length = 138.1. */
+    private final Pose gardenEnd = new Pose(144.0 - GARDEN_END_FRONT_GAP_IN - HALF_LENGTH, 135.8,
+            Math.toRadians(0.0));
 
-    // Park (2026-12-28). Flower bar sticks out about 4.5 in past the 17.8 in drive frame.
+    // ---- Park (2026-12-28) ----
     /** Lane for driving down the field: robot center x. Front of the flower bar about
      *  144 - (116 + 8.9 + 4.5) = 14.6 in from the blue wall, clear of the stand on that wall. */
     private static final double PARK_LANE_X = 116.0;
     /** Park: robot center y (in from the audience wall), as the original 1HB park (47.59). */
     private static final double PARK_Y = 47.6;
-    /** 2HB: where it shoots on the audience side: robot center y, on the lane x = PARK_LANE_X.
-     *  2026-12-28: 24 -> 14 (closer to the audience wall; side of the robot about 5.8 in from
-     *  it). From (116, 14) facing the blue wall the blue audience aim point is about 122 deg
-     *  to the left (in reach) and 53.6 in away. */
-    private static final double AUDIENCE_SHOT_Y = 14.0;
-    /** Park wall push, same as 1HB: robot center x with the flower bar touching the blue wall
-     *  (back of the robot about 21.7 in from the wall), how far past it the push aims, how
-     *  long it lasts, and its power. */
+    /** Robot center x with the flower bar touching the blue wall. From the park photo 12/28:
+     *  back of the robot about 21.7 in from the blue wall -> 144 - 21.7 + 8.9 = 131.2. */
     private static final double WALL_TOUCH_X = 131.2;
-    private static final double PARK_PUSH_PAST_IN = 2.0;
-    private static final double PARK_PUSH_SECONDS = 2.5;
-    private static final double PARK_PUSH_POWER = 0.30;
-    /** Failsafe: from this auto time (s) on, the robot parks no matter what (last 5 s). */
-    private static final double PARK_DEADLINE_SECONDS = 25.0;
-    /** A tag counts as "seen" for the shot if seen within this many seconds. */
-    private static final double TAG_RECENT_SECONDS = 0.5;
-    /** Longest wait for "flywheel at speed and turret still" before feeding anyway. */
-    private static final double AUDIENCE_READY_MAX_SECONDS = 2.0;
-    /** Max power while parking. Lowered for the first tests; the old crossing used 0.90. */
-    private static final double PARK_POWER = 0.60;
+    /** 2HB: where it shoots on the audience side: robot center y, on the lane x = PARK_LANE_X.
+     *  From (116, 14) facing the blue wall the blue audience aim point is about 122 deg to the
+     *  left (in reach) and 53.6 in away. */
+    private static final double AUDIENCE_SHOT_Y = 14.0;
 
     private final ElapsedTime autoTimer = new ElapsedTime();
     private final ElapsedTime phaseTimer = new ElapsedTime();
@@ -157,7 +138,6 @@ public class TwoHB extends OpMode {
     private Shooter shooter;
     private Turret turret;
     private PathChain sweep;
-    private PathChain crossing;
     private Phase phase = Phase.READY;
     private String aimText = "not aimed yet";
     private TagCamera tagCam;
@@ -174,11 +154,12 @@ public class TwoHB extends OpMode {
         shooter = new Shooter(hw);
         turret = new Turret(hw);
         intake.init();          // motors stopped; flower bar UP is sent after PLAY
+        intake.setPowers(INTAKE_POWER, INTAKE2_COLLECT_FRACTION, INTAKE2_FEED_POWER);
         shooter.init();         // flywheel stopped; gate closed, brake off, hood default after PLAY
         turret.init();          // FRONT is sent after PLAY unless aimPreload() set a target first
         tagCam = new TagCamera(hardwareMap);
         tagCam.start(TagCamera.pipelineFor(true, false));   // blue audience (2); camera only
-        shooter.setSpeedPercent(RobotConstants.Auto.SHOOTER_SPEED_PERCENT);
+        shooter.setSpeedPercent(SHOOTER_SPEED_PERCENT);
 
         follower = Constants.createFollower(hardwareMap);
         follower.setStartingPose(start);
@@ -186,11 +167,6 @@ public class TwoHB extends OpMode {
                 .addPath(new BezierLine(start, gardenEnd))
                 .setConstantHeadingInterpolation(start.getHeading())
                 .setTimeoutConstraint(500.0)
-                .build();
-        crossing = follower.pathBuilder()
-                .addPath(new BezierCurve(gardenEnd, crossingControl, end))
-                .setLinearHeadingInterpolation(gardenEnd.getHeading(), end.getHeading())
-                .setTimeoutConstraint(850.0)
                 .build();
     }
 
@@ -216,14 +192,14 @@ public class TwoHB extends OpMode {
         hw.clearBulkCache();
 
         if (phase != Phase.FINISHED && phase != Phase.TIMED_OUT) {
-            if (autoTimer.seconds() >= AUTO_LIMIT_SECONDS) {
+            if (autoTimer.seconds() >= AUTO_LIMIT_S) {
                 finish(Phase.TIMED_OUT);
             } else {
                 follower.update();
                 savePose();                 // hand the pose to TeleOp (config/PoseStorage)
                 if (phase == Phase.SPINUP || phase == Phase.PRELOAD_FEED) aimPreload();
                 updateTags();               // fresh tag reading before deciding to shoot
-                if (autoTimer.seconds() >= PARK_DEADLINE_SECONDS && !isParkingOrDone()) {
+                if (autoTimer.seconds() >= PARK_DEADLINE_S && !isParkingOrDone()) {
                     goParkNow();            // FAILSAFE: last 5 s
                 } else {
                     advancePhase();
@@ -252,10 +228,10 @@ public class TwoHB extends OpMode {
     private void advancePhase() {
         switch (phase) {
             case SPINUP:
-                if (phaseTimer.seconds() >= RobotConstants.Auto.INTAKE_START_SECONDS) {
+                if (phaseTimer.seconds() >= INTAKE_START_S) {
                     intake.setMode(Intake.Mode.COLLECT);     // intake 0.99, intake2 20%
                 }
-                if (phaseTimer.seconds() >= RobotConstants.Auto.SPINUP_SECONDS) {
+                if (phaseTimer.seconds() >= GATE_OPEN_S) {
                     shooter.setGateOpen(true);
                     intake.setFeeding(true);                 // intake2 full power
                     phaseTimer.reset();
@@ -263,29 +239,27 @@ public class TwoHB extends OpMode {
                 }
                 break;
             case PRELOAD_FEED:
-                if (phaseTimer.seconds() >= FEED_SECONDS + PRELOAD_TEST_EXTRA_SECONDS) {
+                if (phaseTimer.seconds() >= FEED_S) {
                     shooter.setGateOpen(false);
                     // 2HB: flywheel keeps running for the audience shot (1HB turns it off here)
                     intake.setFeeding(false);                // keep collecting during the sweep
-                    follower.followPath(sweep, RobotConstants.Auto.GARDEN_PICKUP_POWER, true);
-                    phaseTimer.reset();                      // for SWEEP_MAX_SECONDS
+                    follower.followPath(sweep, GARDEN_POWER, true);
+                    phaseTimer.reset();                      // for SWEEP_MAX_S
                     phase = Phase.SWEEPING;
                 }
                 break;
             case SWEEPING:
-                if (!follower.isBusy() || phaseTimer.seconds() >= SWEEP_MAX_SECONDS) {
+                if (!follower.isBusy() || phaseTimer.seconds() >= SWEEP_MAX_S) {
                     if (follower.isBusy()) follower.breakFollowing();   // stopped by the wall
                     phaseTimer.reset();
                     phase = Phase.GARDEN_HOLD;
                 }
                 break;
             case GARDEN_HOLD:
-                if (phaseTimer.seconds() >= GARDEN_HOLD_SECONDS) {
+                if (phaseTimer.seconds() >= GARDEN_HOLD_S) {
                     intake.setMode(Intake.Mode.OFF);         // done collecting
-                    follower.followPath(buildToAudience(), PARK_POWER, true);
+                    follower.followPath(buildToAudience(), DRIVE_POWER, true);
                     phase = Phase.CROSSING;                  // driving down to the audience side
-                    // Old crossing curve (bent toward the hive after the start moved):
-                    // follower.followPath(crossing, DRIVE_POWER, true);
                 }
                 break;
             case CROSSING:
@@ -299,9 +273,9 @@ public class TwoHB extends OpMode {
                 aimAtAudienceHive();
                 if (!tagsRecent()) {
                     shotText = "WAITING for hive tags (parks at "
-                            + String.format("%.0f s if none)", PARK_DEADLINE_SECONDS);
+                            + String.format("%.0f s if none)", PARK_DEADLINE_S);
                 } else if ((shooter.isAtSpeed() && !turret.isMoving())
-                        || phaseTimer.seconds() >= AUDIENCE_READY_MAX_SECONDS) {
+                        || phaseTimer.seconds() >= READY_MAX_S) {
                     shotText = String.format("SHOOTING at %.1f s (tags %s)", autoTimer.seconds(), tagCam.getIds());
                     shooter.setGateOpen(true);
                     intake.setMode(Intake.Mode.COLLECT);     // front intake pushes balls up
@@ -312,19 +286,19 @@ public class TwoHB extends OpMode {
                 break;
             case AUDIENCE_FEED:
                 aimAtAudienceHive();
-                if (phaseTimer.seconds() >= FEED_SECONDS) {
+                if (phaseTimer.seconds() >= FEED_S) {
                     goParkNow();
                 }
                 break;
             case PARKING:
                 if (!follower.isBusy()) {
-                    follower.followPath(buildWallPush(), PARK_PUSH_POWER, true);
+                    follower.followPath(buildWallPush(), PUSH_POWER, true);
                     phaseTimer.reset();
                     phase = Phase.WALL_PUSH;
                 }
                 break;
             case WALL_PUSH:
-                if (phaseTimer.seconds() >= PARK_PUSH_SECONDS || !follower.isBusy()) {
+                if (phaseTimer.seconds() >= PUSH_S || !follower.isBusy()) {
                     if (follower.isBusy()) follower.breakFollowing();
                     // Flower bar is on the blue wall: X is known exactly. Keep Y and heading.
                     Pose p = follower.getPose();
@@ -373,10 +347,10 @@ public class TwoHB extends OpMode {
     /** Stop shooting/collecting and drive to the park (used after the shot and by the failsafe). */
     private void goParkNow() {
         if (phase != Phase.AUDIENCE_FEED && phase.ordinal() < Phase.AUDIENCE_FEED.ordinal()
-                && autoTimer.seconds() >= PARK_DEADLINE_SECONDS) {
+                && autoTimer.seconds() >= PARK_DEADLINE_S) {
             shotText = String.format("SKIPPED: failsafe park at %.1f s%s", autoTimer.seconds(),
                     firstSeenAt < 0 ? " (tags never seen)" : "");
-        } else if (phase == Phase.AUDIENCE_FEED && phaseTimer.seconds() < FEED_SECONDS) {
+        } else if (phase == Phase.AUDIENCE_FEED && phaseTimer.seconds() < FEED_S) {
             shotText += String.format("  (cut short at %.1f s by the failsafe)", autoTimer.seconds());
         }
         if (follower.isBusy()) follower.breakFollowing();
@@ -384,13 +358,13 @@ public class TwoHB extends OpMode {
         shooter.setFlywheelOn(false);
         intake.setFeeding(false);
         intake.setMode(Intake.Mode.OFF);
-        follower.followPath(buildToPark(), PARK_POWER, true);
+        follower.followPath(buildToPark(), DRIVE_POWER, true);
         phase = Phase.PARKING;
     }
 
-    /** true if a blue audience hive tag was seen in the last TAG_RECENT_SECONDS. */
+    /** true if a blue audience hive tag was seen in the last TAG_RECENT_S. */
     private boolean tagsRecent() {
-        return lastSeenAt >= 0 && autoTimer.seconds() - lastSeenAt <= TAG_RECENT_SECONDS;
+        return lastSeenAt >= 0 && autoTimer.seconds() - lastSeenAt <= TAG_RECENT_S;
     }
 
     /** Park, first part: from where the robot is now, over to the lane (if not on it) and
@@ -420,7 +394,7 @@ public class TwoHB extends OpMode {
     private PathChain buildWallPush() {
         Pose now = follower.getPose();
         Pose from = new Pose(now.getX(), now.getY(), Math.toRadians(0.0));
-        Pose past = new Pose(WALL_TOUCH_X + PARK_PUSH_PAST_IN, now.getY(), Math.toRadians(0.0));
+        Pose past = new Pose(WALL_TOUCH_X + PUSH_PAST_IN, now.getY(), Math.toRadians(0.0));
         return follower.pathBuilder()
                 .addPath(new BezierLine(from, past))
                 .setConstantHeadingInterpolation(0.0)
@@ -469,12 +443,12 @@ public class TwoHB extends OpMode {
         double x = p.getX(), y = p.getY(), h = Math.toDegrees(p.getHeading());
         double[] aim = AimMath.aimPoint(true, y);                     // 1HB = BLUE
         double real = AimMath.realTurretAngle(x, y, h, aim[0], aim[1])
-                + RobotConstants.Auto.PRELOAD_TRIM_DEG;                  // + = left
+                + PRELOAD_TRIM_DEG;                  // + = left
         double table = AimMath.tableAngleFor(real);
         double cmd = AimMath.clampToSafe(table);
         turret.setPosition(Turret.positionForAngle(cmd));
         aimText = String.format("(%.1f, %.1f)  turret %.1f deg real (trim %+.1f)  tr %.3f%s",
-                aim[0], aim[1], real, RobotConstants.Auto.PRELOAD_TRIM_DEG, turret.getPosition(),
+                aim[0], aim[1], real, PRELOAD_TRIM_DEG, turret.getPosition(),
                 cmd != table ? "  AT LIMIT" : "");
     }
 

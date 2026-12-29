@@ -298,6 +298,23 @@ public final class RobotConstants {
         public static final double BLUE_RESET_Y = RESET_Y;           // 8.9
         public static final double BLUE_RESET_HEADING_DEG = 90.0;
 
+        /**
+         * TELEOP DEFAULT START (2026-12-28, AutoAim TeleOps): with no recent auto pose, the
+         * TeleOp starts at its alliance's AUTO START spot, so drivers can place the robot
+         * where the auto starts and just drive. Gamepad 1 Back still jumps to the RESET corner.
+         * Same spots as the autos (keep in step with Autonomous/OneHB and test/OneHRTest):
+         *   BLUE (1HB): facing the blue wall, LEFT side on the far wall, back on the tile seam
+         *               48 in from the blue wall.
+         *   RED (1HR):  facing the red wall, LEFT side on the audience wall, back on the tile
+         *               seam 48 in from the red wall.
+         */
+        public static final double BLUE_AUTO_START_X = 104.9;
+        public static final double BLUE_AUTO_START_Y = 135.8;
+        public static final double BLUE_AUTO_START_HEADING_DEG = 0.0;
+        public static final double RED_AUTO_START_X = 39.1;
+        public static final double RED_AUTO_START_Y = 8.2;
+        public static final double RED_AUTO_START_HEADING_DEG = 180.0;
+
         private Pinpoint() {}
     }
 
@@ -449,8 +466,9 @@ public final class RobotConstants {
          *  2026-12-28: from the 1HB start (104.9, 135.8, 0 deg) the preloads went to the right
          *  of the hive; in the blue AutoAim TeleOp at the same pose, trim +10.5 went in. */
         public static final double PRELOAD_TRIM_DEG = 10.5;
-        /** Pedro max power while driving through the garden to pick up. */
-        public static final double GARDEN_PICKUP_POWER = 0.40;
+        /** Pedro max power while driving through the garden to pick up (1HB / 2HB).
+         *  12/28: 0.40 -> 0.95, as the tested red autos. */
+        public static final double GARDEN_PICKUP_POWER = 0.95;
 
         private Auto() {}
     }

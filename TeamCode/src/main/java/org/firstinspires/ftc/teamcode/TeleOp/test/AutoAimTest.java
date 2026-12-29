@@ -48,7 +48,10 @@ import java.util.Locale;
  *   - If the angle is outside the turret's safe range (SAFE_MIN..SAFE_MAX, about 135 deg
  *     right to about 125 deg left for real, after the turret correction) the turret stops at
  *     the limit and telemetry says TURN ROBOT.
- *   - The pose must be right: gamepad 1 Back in the reset corner (or run an auto first).
+ *   - The pose must be right. Start pose (2026-12-28): the last auto's pose if it ran in the
+ *     last 5 min; otherwise this alliance's AUTO START spot (RobotConstants.Pinpoint
+ *     *_AUTO_START_*), so the robot can be placed where the auto starts. Gamepad 1 Back
+ *     (INIT or driving) = the RESET corner instead.
  *
  *  AUTO-SPEED (on from PLAY, 2026-12-26): flywheel speed from the distance to the aim
  *  point (RobotConstants.Aim AUTO_SPEED_DIST_IN / AUTO_SPEED_PERCENT), plus the driver's
@@ -151,7 +154,7 @@ public class AutoAimTest extends LinearOpMode {
             pinpoint.setPose(PoseStorage.getX(), PoseStorage.getY(), PoseStorage.getHeadingDeg());
             poseFrom = String.format("auto \"%s\" (%.0f s ago)", PoseStorage.getSource(), PoseStorage.ageSeconds());
         } else {
-            poseFrom = "default start (no recent auto)";
+            poseFrom = autoStartPose(pinpoint);   // no recent auto: this alliance's auto start
         }
 
         // Button edge detection (a press counts once)
@@ -177,8 +180,10 @@ public class AutoAimTest extends LinearOpMode {
             pinpoint.addTelemetry(telemetry);
             telemetry.addData("Pose from", poseFrom);
             telemetry.addLine(blue
-                    ? "GP1 Back = reset pose (BLUE reset spot: back to audience wall, RIGHT side to blue wall)"
-                    : "GP1 Back = reset pose (RED reset spot: back to audience wall, LEFT side to red wall)");
+                    ? "Start = 1HB spot (facing blue wall, left side on far wall, back on 48 in seam). "
+                      + "GP1 Back = BLUE reset corner (back to audience wall, RIGHT side to blue wall)"
+                    : "Start = 1HR spot (facing red wall, left side on audience wall, back on 48 in seam). "
+                      + "GP1 Back = RED reset corner (back to audience wall, LEFT side to red wall)");
             telemetry.addLine("GP2: B auto-aim on/off, right stick trim, Back trim 0");
             telemetry.addLine("GP1 B: aim mode POINT / TABLE (starts POINT)");
             telemetry.addLine("GP1 X: auto-speed on/off (starts ON), RB/LB offset");
@@ -466,6 +471,20 @@ public class AutoAimTest extends LinearOpMode {
     }
 
     /** Gamepad 1 Back: the robot is at its alliance's RESET spot, so set the pose there. */
+    /** No recent auto: start at this alliance's auto start spot (same as 1HB / 1HR). */
+    private String autoStartPose(Pinpoint pinpoint) {
+        if (blue) {
+            pinpoint.setPose(RobotConstants.Pinpoint.BLUE_AUTO_START_X,
+                    RobotConstants.Pinpoint.BLUE_AUTO_START_Y,
+                    RobotConstants.Pinpoint.BLUE_AUTO_START_HEADING_DEG);
+            return "1HB AUTO START spot (no recent auto; GP1 Back = reset corner)";
+        }
+        pinpoint.setPose(RobotConstants.Pinpoint.RED_AUTO_START_X,
+                RobotConstants.Pinpoint.RED_AUTO_START_Y,
+                RobotConstants.Pinpoint.RED_AUTO_START_HEADING_DEG);
+        return "1HR AUTO START spot (no recent auto; GP1 Back = reset corner)";
+    }
+
     private String resetPose(Pinpoint pinpoint) {
         if (blue) {
             pinpoint.setPose(RobotConstants.Pinpoint.BLUE_RESET_X,
