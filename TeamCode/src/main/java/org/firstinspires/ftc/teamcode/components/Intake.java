@@ -63,6 +63,8 @@ public class Intake {
     private double intakePower = RobotConstants.Intake.INTAKE_POWER;
     private double intake2CollectFraction = RobotConstants.Intake.INTAKE2_COLLECT_FRACTION;
     private double intake2FeedPower = RobotConstants.Intake.INTAKE2_FEED_POWER;
+    // Flower bar ENGAGED position (default RobotConstants.Intake; setFlowerEngagedPos() can change it)
+    private double flowerEngagedPos = RobotConstants.Intake.FLOWER_ENGAGED;
 
     // Ramp-full alert state
     private double intakeAmps = 0;          // last front-intake reading (amps)
@@ -146,6 +148,12 @@ public class Intake {
     /** Flower bar: true = ENGAGED, false = UP. */
     public void setFlowerEngaged(boolean engaged) {
         this.flowerEngaged = engaged;
+    }
+
+    /** 12/29: lets one OpMode use its own flower bar ENGAGED (down) position; others keep
+     *  RobotConstants.Intake.FLOWER_ENGAGED. Lower number = higher bar. */
+    public void setFlowerEngagedPos(double pos) {
+        this.flowerEngagedPos = pos;
     }
 
     public boolean isFlowerEngaged() {
@@ -259,14 +267,14 @@ public class Intake {
         } else {
             telemetry.addData("Flower bar", "%s  pos %.2f   (UP %.2f / ENGAGED %.2f)",
                     flowerEngaged ? "ENGAGED" : "UP", flowerTarget(),
-                    RobotConstants.Intake.FLOWER_UP, RobotConstants.Intake.FLOWER_ENGAGED);
+                    RobotConstants.Intake.FLOWER_UP, flowerEngagedPos);
         }
     }
 
     // ---------------------------------------------------------------------------------
 
     private double flowerTarget() {
-        return flowerEngaged ? RobotConstants.Intake.FLOWER_ENGAGED : RobotConstants.Intake.FLOWER_UP;
+        return flowerEngaged ? flowerEngagedPos : RobotConstants.Intake.FLOWER_UP;
     }
 
     /** Sends the flower bar position, only when it changes. */

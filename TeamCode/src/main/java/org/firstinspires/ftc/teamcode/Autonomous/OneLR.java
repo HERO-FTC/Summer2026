@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.Autonomous;
 
 import com.pedropathing.follower.Follower;
+import com.pedropathing.geometry.BezierCurve;
 import com.pedropathing.geometry.BezierLine;
 import com.pedropathing.geometry.Pose;
 import com.pedropathing.paths.PathChain;
@@ -34,24 +35,26 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
  *  Field: x 0 = red wall, x 144 = blue wall, y 0 = audience wall, y 144 = far wall.
  *
  *  1. START (changed 12/29 to 180 deg, as 1LR Flower): facing the RED wall, RIGHT side flush
- *     on the FAR wall, front of the drive frame touching the base of flower 1 (far wall, center
- *     48 in from the red wall). Robot center about (59.9, 135.8). The turret turns about
- *     95 deg left for the preload (about 46 in to the aim point).
+ *     on the FAR wall, BACK of the robot on the center line (the 72 in tile seam, end of the
+ *     3rd tile from the red wall; measured 12/29). Flower 1 (far wall, center 48 in from the
+ *     red wall) is in front of the robot. Robot center (63.1, 135.8). The turret turns about
+ *     91 deg left for the preload (about 46 in to the aim point).
  *  2. PRELOAD: flywheel on (LR_SHOOTER_SPEED_PERCENT), turret aims at the RED FAR aim point
  *     (+ LR_PRELOAD_TRIM_DEG); Limelight pipeline 0 (tags 30-33). Intake on at INTAKE_START_S.
- *     From GATE_OPEN_S on, it shoots as soon as a red far hive tag was seen in the last
+ *     From LR_GATE_OPEN_S on, it shoots as soon as a red far hive tag was seen in the last
  *     TAG_RECENT_S: gate open, feed FEED_S.
  *     No tag by LR_TAG_WAIT_DEADLINE_S: the preload is skipped and it parks.
- *  3. PARK: strafe toward the audience wall (still facing the red wall) to y = CLEAR_Y, clear
- *     of the flower; then over to (LANE_X, PARK_Y); then forward into the
- *     red wall (flower bar on it) and the pose X is set to WALL_TOUCH_X for the TeleOp
- *     hand-off ("1LR"). PARK_Y = 2HR park y 91.4 + 17 in, so both red robots fit side by side.
+ *  3. PARK (12/29: one smooth drive, no stops): from the start it first moves away from the far
+ *     wall (clear of the flower) and curves left to (LANE_X, PARK_Y), then carries straight on
+ *     into the red wall in the same drive (DRIVE_POWER). Once it is within PUSH_START_IN of the
+ *     wall it pushes for up to PUSH_S, then the pose X is set to WALL_TOUCH_X for the TeleOp
+ *     hand-off ("1LR"). PARK_Y = 2HR park y 91.4 + 30 in (12/29), so both red robots fit side by side.
  *  FAILSAFE: at PARK_DEADLINE_S (AutoConstants, 25 s) it parks from wherever it is.
- *  TIMING: the park takes about 6 s (two drives + up to PUSH_S of wall push). Parking at 25 s
+ *  TIMING: the park takes about 5 s (the drive + up to PUSH_S of wall push). Parking at 25 s
  *  can be cut by the 30 s end before the push finishes; if that happens, lower
  *  LR_TAG_WAIT_DEADLINE_S (for example 22).
  *
- *  Not run yet. Guesses: FLOWER_HALF_WIDTH_IN (start x), LR_SHOOTER_SPEED_PERCENT (51%, tuned
+ *  Guesses: LR_SHOOTER_SPEED_PERCENT (51%, tuned
  *  for 55-62 in; this shot is about 46 in, the TeleOp table uses about 50%), and
  *  LR_PRELOAD_TRIM_DEG (0).
  * =====================================================================================
@@ -63,19 +66,23 @@ public class OneLR extends OpMode {
     //  SETTINGS  (this auto only; shared ones: config/AutoConstants)
     // =================================================================================
 
-    // ---- Start: facing the red wall, right side on the far wall, front at flower 1's base ----
-    private static final double FLOWER_X = 48.0;                 // flower 1 center, from the red wall
-    /** Half the width of the flower's base along the far wall. GUESS (base about 6 in): measure. */
-    private static final double FLOWER_HALF_WIDTH_IN = 3.0;
-    private static final double START_X = FLOWER_X + FLOWER_HALF_WIDTH_IN + HALF_LENGTH;  // 59.9
+    // ---- Start: facing the red wall, right side on the far wall, back on the center line ----
+    /** Back of the robot on the 72 in seam (center line), measured 12/29: 72 - 8.9 = 63.1.
+     *  (Was 59.9 from a guess of the flower base width.) */
+    private static final double START_X = 72.0 - HALF_LENGTH;                             // 63.1
     private static final double START_Y = 144.0 - HALF_WIDTH;                             // 135.8
     private static final double START_HEADING_DEG = 180.0;      // facing the red wall (12/29: was 270)
 
     // ---- Preload (1LR only; the HR autos keep theirs in AutoConstants) ----
     /** Flywheel speed for this auto. The shot is about 46 in; start at 51% and lower if long. */
-    private static final int    LR_SHOOTER_SPEED_PERCENT = 51;
+    private static final int    LR_SHOOTER_SPEED_PERCENT = 48;   // 12/29: 50 -> 45 -> 48
     /** Preload aim trim, + = left. NOT the HR preload trim (10.5, a different spot). */
-    private static final double LR_PRELOAD_TRIM_DEG = 0.0;
+    private static final double LR_PRELOAD_TRIM_DEG = -18.0;
+    /** Earliest preload shot, seconds after PLAY (LR only; the shared GATE_OPEN_S is 3). */
+    private static final double LR_GATE_OPEN_S = 6.0;           // 12/29: 3 -> 4 -> 6
+    /** Preload hood: 0.52 = all the way DOWN, 0.00 = all the way UP (smaller = higher).
+     *  12/29: 1/3 up (0.35), as 1LR Flower Return. Back down for the park. */
+    private static final double LR_SHOT_HOOD = 0.26;  // 12/29: 50% up: 0.52 - 0.50 * 0.52 = 0.26 (tried 3/4 up 0.13, 60% up 0.21)
     private static final int    RED_FAR_PIPELINE = 0;           // Limelight pipeline, tags 30-33
     /** Give up waiting for a hive tag at this time (seconds after PLAY) and park.
      *  1LR only: change it here without touching the HR failsafe. */
@@ -86,8 +93,17 @@ public class OneLR extends OpMode {
      *  flower before it moves sideways or turns (robot edge at most 120 + 12.1 = 132.1, flower
      *  base from 138). */
     private static final double CLEAR_Y = 120.0;
-    private static final double LANE_X = 26.0;      // where the turn ends, as the red lane
-    private static final double PARK_Y = 91.4 + 17.0;   // 108.4: 2HR park y + 17 in
+    private static final double LANE_X = 26.0;      // where the curve ends, as the red lane
+    /** Park curve shape (from the start): first control point straight off the far wall at
+     *  y = CURVE_DOWN_Y, second at (CURVE_IN_X, PARK_Y). Keeps the robot about 7 in clear of
+     *  flower 1 and never below y 119.6. */
+    private static final double CURVE_DOWN_Y = 112.0;
+    private static final double CURVE_IN_X = 50.0;
+    /** The wall push (timer) starts once the robot center is within this of WALL_TOUCH_X.
+     *  The push is part of the park drive, so it runs at DRIVE_POWER (PUSH_POWER is not used
+     *  in 1LR; both are 0.95 now). */
+    private static final double PUSH_START_IN = 3.0;
+    private static final double PARK_Y = 91.4 + 30.0;   // 121.4: 2HR park y + 30 in (12/29: +17 -> +20 -> +25 -> +30, further right)
     private static final double PARK_HEADING_DEG = 180.0;   // facing the red wall
     /** Robot center x with the flower bar touching the red wall (as the HR autos). */
     private static final double WALL_TOUCH_X = 12.8;
@@ -146,6 +162,7 @@ public class OneLR extends OpMode {
         autoTimer.reset();
         phaseTimer.reset();
         shooter.setFlywheelOn(true);
+        shooter.setHood(LR_SHOT_HOOD);       // 12/29: preload hood 1/3 up (was down)
         aimPreload();
         phase = Phase.SPINUP;
     }
@@ -190,7 +207,7 @@ public class OneLR extends OpMode {
                 if (phaseTimer.seconds() >= INTAKE_START_S) intake.setMode(Intake.Mode.COLLECT);
                 if (autoTimer.seconds() >= LR_TAG_WAIT_DEADLINE_S) {
                     goParkNow();                        // no tag in time: skip the preload
-                } else if (phaseTimer.seconds() < GATE_OPEN_S) {
+                } else if (phaseTimer.seconds() < LR_GATE_OPEN_S) {
                     shotText = "spinning up";
                 } else if (!tagsRecent()) {
                     shotText = String.format("WAITING for hive tags 30-33 (parks at %.0f s if none)",
@@ -211,10 +228,8 @@ public class OneLR extends OpMode {
                 }
                 break;
             case PARKING:
-                if (!follower.isBusy()) {
-                    Pose now = follower.getPose();
-                    follower.followPath(line(now, new Pose(WALL_TOUCH_X - PUSH_PAST_IN, now.getY(),
-                            Math.toRadians(PARK_HEADING_DEG))), PUSH_POWER, true);
+                // The park drive runs on into the wall; the push timer starts near the wall.
+                if (follower.getPose().getX() <= WALL_TOUCH_X + PUSH_START_IN || !follower.isBusy()) {
                     phaseTimer.reset();
                     phase = Phase.WALL_PUSH;
                 }
@@ -250,6 +265,7 @@ public class OneLR extends OpMode {
         if (follower.isBusy()) follower.breakFollowing();
         shooter.setGateOpen(false);
         shooter.setFlywheelOn(false);
+        shooter.resetHood();                 // hood back down for the park
         intake.setFeeding(false);
         intake.setMode(Intake.Mode.OFF);
         follower.followPath(buildPark(), DRIVE_POWER, true);
@@ -261,31 +277,24 @@ public class OneLR extends OpMode {
     private PathChain buildPark() {
         Pose now = follower.getPose();
         double h = now.getHeading();
+        double park = Math.toRadians(PARK_HEADING_DEG);
         Pose from = new Pose(now.getX(), now.getY(), h);
-        Pose clear = new Pose(now.getX(), Math.min(now.getY(), CLEAR_Y), h);
-        Pose lane = new Pose(LANE_X, PARK_Y, Math.toRadians(PARK_HEADING_DEG));
-        if (now.getY() - CLEAR_Y < 1.0) {               // already clear (failsafe after moving)
-            return follower.pathBuilder()
-                    .addPath(new BezierLine(from, lane))
-                    .setLinearHeadingInterpolation(h, Math.toRadians(PARK_HEADING_DEG))
-                    .setTimeoutConstraint(850.0)
-                    .build();
+        Pose lane = new Pose(LANE_X, PARK_Y, park);
+        Pose wall = new Pose(WALL_TOUCH_X - PUSH_PAST_IN, PARK_Y, park);   // past the wall: pushes
+        com.pedropathing.paths.PathBuilder b = follower.pathBuilder();
+        if (now.getY() > CLEAR_Y + 1.0) {
+            // From the start area: one curve, off the far wall first, bending left to the lane.
+            b.addPath(new BezierCurve(from, new Pose(now.getX(), CURVE_DOWN_Y, h),
+                            new Pose(CURVE_IN_X, PARK_Y, park), lane))
+             .setLinearHeadingInterpolation(h, park);
+        } else {
+            b.addPath(new BezierLine(from, lane))
+             .setLinearHeadingInterpolation(h, park);
         }
-        return follower.pathBuilder()
-                .addPath(new BezierLine(from, clear))
-                .setConstantHeadingInterpolation(h)
-                .addPath(new BezierLine(clear, lane))
-                .setLinearHeadingInterpolation(h, Math.toRadians(PARK_HEADING_DEG))
-                .setTimeoutConstraint(850.0)
-                .build();
-    }
-
-    private PathChain line(Pose from, Pose to) {
-        return follower.pathBuilder()
-                .addPath(new BezierLine(new Pose(from.getX(), from.getY(), to.getHeading()), to))
-                .setConstantHeadingInterpolation(to.getHeading())
-                .setTimeoutConstraint(500.0)
-                .build();
+        // Straight on into the red wall in the same drive (same direction: no stop).
+        b.addPath(new BezierLine(lane, wall))
+         .setConstantHeadingInterpolation(park);
+        return b.setTimeoutConstraint(500.0).build();
     }
 
     // ---- Aim (AimMath: same math and RobotConstants numbers as the TeleOp) -------------
