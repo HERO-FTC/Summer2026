@@ -21,7 +21,7 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
 
 /*
  * =====================================================================================
- *  1HR  (red, 2026-12-28)                 Driver Station: "1HR"
+ *  1HR  (red, 2026-12-28)                 Driver Station: "RH - S" (was "1HR")
  *  The RED copy of 1HB. In the game red starts on the AUDIENCE side, so every position is
  *  the blue one turned 180 deg around the field center (x -> 144 - x, y -> 144 - y,
  *  heading + 180), as the team's original 1HR was. Tested and tuned on the field 2026-12-28.
@@ -49,8 +49,8 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
  *  park y 91.4.
  * =====================================================================================
  */
-@Autonomous(name = "1HR", group = "Pedro Pathing")
-public class OneHR extends OpMode {
+@Autonomous(name = "RH - S", group = "Pedro Pathing")   // 12/30: was "1HR"
+public class RHS extends OpMode {
 
     // =================================================================================
     //  SETTINGS  (this auto only; shared ones: config/AutoConstants)

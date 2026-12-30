@@ -23,7 +23,7 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
 
 /*
  * =====================================================================================
- *  1LR FLOWER HIVE  (red, FAR side, 2026-12-29) Driver Station: "1LR Flower Hive"
+ *  1LR FLOWER HIVE  (red, FAR side, 2026-12-29) Driver Station: "RL - 2S + Flower Cross under" (was "1LR Flower Hive")
  *  (12/29: renamed from OneLRFlower / "1LR Flower": preload, flower 1, then under the hive.)
  *  1LR + pickup from flower 1 after the preload: same start, same preload, same park.
  *  12/30: PARK ON again; the hive shot feeds FEED_S and then parks (turret test OFF);
@@ -95,8 +95,8 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
  *  LR_PRELOAD_TRIM_DEG (0).
  * =====================================================================================
  */
-@Autonomous(name = "1LR Flower Hive", group = "Pedro Pathing")
-public class OneLRFlowerHive extends OpMode {
+@Autonomous(name = "RL - 2S + Flower Cross under", group = "Pedro Pathing")   // 12/30: was "1LR Flower Hive"
+public class RL2SFlowerCrossUnder extends OpMode {
 
     // =================================================================================
     //  SETTINGS  (this auto only; shared ones: config/AutoConstants)

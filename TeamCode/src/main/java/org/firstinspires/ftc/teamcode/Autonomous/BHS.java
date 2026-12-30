@@ -76,8 +76,8 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
  * 2026-12-28 preload trim: + RobotConstants.Auto.PRELOAD_TRIM_DEG (+10.5, to the left) on top
  * of the aim. Found in the blue AutoAim TeleOp at the 1HB start pose: trim +10.5 went in.
  */
-@Autonomous(name = "1HB", group = "Pedro Pathing")
-public class OneHB extends OpMode {
+@Autonomous(name = "BH - S", group = "Pedro Pathing")   // 12/30: was "1HB"
+public class BHS extends OpMode {
     // ---- Shared values come from config/AutoConstants (robot size, preload, intake powers,
     //      garden, drive / push, second shot, flower). Change them THERE. ----
 

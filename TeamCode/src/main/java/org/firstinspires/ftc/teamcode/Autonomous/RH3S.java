@@ -23,12 +23,11 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
 
 /*
  * =====================================================================================
- *  2HB FLOWER RETURN  (blue, FAR side, 2026-12-30)  Driver Station: "2HB Flower Return"
- *  Blue version of 2HR Flower Return, with the BLUE positions and angles of 2HB / 2HB Flower
- *  (NOT a mirror of red): preload + garden as 2HB, then back to the preload spot and shoot
- *  again, then pick up from the blue flower (as 2HB Flower), back to the preload spot once
- *  more and shoot, then park at 2HB's spot. Curves instead of strafe-and-corner moves. The
- *  robot faces the BLUE wall (0 deg) the whole auto (no turns).
+ *  2HR FLOWER RETURN  (red, AUDIENCE side, 2026-12-29)  Driver Station: "RH - 3S^" (was "2HR Flower Return")
+ *  Copy of 2HR: preload + garden as 2HR, but instead of driving up the field it comes back
+ *  to the preload spot and shoots again, then picks up from flower 2 (as 2HR Flower), comes
+ *  back to the preload spot once more and shoots, then parks as 2HR. Curves instead of
+ *  strafe-and-corner moves. The robot faces the RED wall the whole auto (no turns).
  *
  *  SHARED settings are in config/AutoConstants (preload timing / speed / trim, intake,
  *  garden, drive / push, flower); aim points in RobotConstants; aiming uses AimMath.
@@ -36,78 +35,74 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
  *
  *  Field: x 0 = red wall, x 144 = blue wall, y 0 = audience wall, y 144 = far wall.
  *
- *  1. START (as 2HB): facing the BLUE wall, LEFT side flush on the FAR wall, back of the
- *     robot on the tile seam 48 in from the blue wall. Robot center (104.9, 135.8).
- *  2. PRELOAD (as 2HB): flywheel on, turret aims at the BLUE FAR aim point
+ *  1. START (as 2HR): facing the RED wall, LEFT side flush on the AUDIENCE wall, back of the
+ *     robot on the tile seam 48 in from the red wall. Robot center (39.1, 8.2).
+ *  2. PRELOAD (as 2HR): flywheel on, turret aims at the RED AUDIENCE aim point
  *     (+ PRELOAD_TRIM_DEG); intake on at INTAKE_START_S, gate opens at GATE_OPEN_S, feed FEED_S.
- *  3. GARDEN (as 2HB): gate closes, flywheel keeps running, intake collects; forward toward
- *     the blue wall (SWEEP_MAX_S at most), then GARDEN_HOLD_S.
+ *  3. GARDEN (as 2HR): gate closes, flywheel keeps running, intake collects; forward toward
+ *     the red wall (SWEEP_MAX_S at most), then GARDEN_HOLD_S.
  *  4. BACK TO THE PRELOAD SPOT + SHOT 2: straight back to the start pose; same aim as the
- *     preload, Limelight pipeline 3 (tags 42-45). Shoots once a tag was seen in the last
+ *     preload, Limelight pipeline 1 (tags 34-37). Shoots once a tag was seen in the last
  *     TAG_RECENT_S and the flywheel is at speed (or READY_MAX_S): gate open, feed SHOT_FEED_S (2 s).
- *     No tag: waits until the failsafe (HB_PARK_DEADLINE_S, 26 s) and parks; it does NOT
- *     go to the flower without shooting (12/30, as 2HR Flower Return).
- *  5. BLUE FLOWER (as 2HB Flower: blue wall, robot line y 93; flywheel keeps running, intake
- *     collects): one curve to (FLOWER_STRAFE_X, FLOWER_Y), bar DOWN (FLOWER_BAR_DOWN_S),
- *     in to FLOWER_STOP_X at HB_FLOWER_POWER (FLOWER_MAX_S at most), hold FLOWER_HOLD_S,
- *     back out to FLOWER_STRAFE_X with the bar down, bar UP.
+ *     No tag: waits until the failsafe (HR_PARK_DEADLINE_S, 26 s) and parks; it does NOT
+ *     go to the flower without shooting (12/30; was: skip after 2 s and go to the flower).
+ *  5. FLOWER 2 (as 2HR Flower; flywheel keeps running, intake collects): one curve to
+ *     (FLOWER_STRAFE_X, FLOWER_Y), bar DOWN (FLOWER_BAR_DOWN_S), slowly in to FLOWER_STOP_X
+ *     (FLOWER_MAX_S at most), hold FLOWER_HOLD_S, back out to FLOWER_STRAFE_X with the bar
+ *     down, bar UP.
  *  6. BACK TO THE PRELOAD SPOT + SHOT 3: the flower curve in reverse to the start pose; same
- *     shot as step 4. No tag: waits until the failsafe (HB_PARK_DEADLINE_S, 26 s) and parks.
- *  7. PARK (2HB's spot): one curve onto the lane (x LANE_X 116), down the lane, bending into
- *     the blue wall at y PARK_Y (47.6) in the same drive (no stop); after PUSH_S at the wall
- *     the pose X is set to WALL_TOUCH_X for the TeleOp hand-off ("2HBFR").
- *  FAILSAFE: at HB_PARK_DEADLINE_S (26 s, this auto only) it parks from wherever it is.
- *  Timing as 2HR Flower Return (12/29): shot 2/3 feed 2 s, flower drive-in 0.50, failsafe 26 s.
- *  Blue hive legs (x 99, y 48 / 96) are ASSUMED (red turned around), not measured.
+ *     shot as step 4. No tag: waits until the failsafe (HR_PARK_DEADLINE_S, 26 s) and parks.
+ *  7. PARK (2HR's spot): one curve onto the lane (x LANE_X), up the lane, bending into the
+ *     red wall at y PARK_Y in the same drive (no stop); after PUSH_S at the wall the pose X
+ *     is set to WALL_TOUCH_X for the TeleOp hand-off ("2HRFR").
+ *  FAILSAFE: at HR_PARK_DEADLINE_S (26 s, this auto only) it parks from wherever it is. The timeline is tight:
+ *  shot 3 will often be cut short by it (see the times on the Driver Station).
  * =====================================================================================
  */
-@Autonomous(name = "2HB Flower Return", group = "Pedro Pathing")
-public class TwoHBFlowerReturn extends OpMode {
+@Autonomous(name = "RH - 3S^", group = "Pedro Pathing")   // 12/30: was "2HR Flower Return"
+public class RH3S extends OpMode {
 
     // =================================================================================
     //  SETTINGS  (this auto only; shared ones: config/AutoConstants)
     // =================================================================================
 
-    // ---- Start / preload spot (as 2HB, measured 12/28) ----
-    private static final double START_X = 144.0 - 48.0 + HALF_LENGTH;  // 104.9: back on the seam 48 in from the blue wall
-    private static final double START_Y = 144.0 - HALF_WIDTH;          // 135.8: left side on the far wall
-    private static final double HEADING_DEG = 0.0;                     // facing the blue wall (whole auto)
+    // ---- Start / preload spot (as 2HR) ----
+    private static final double START_X = 48.0 - HALF_LENGTH;          // 39.1: back on the 48 in seam
+    private static final double START_Y = HALF_WIDTH;                  // 8.2: left side on the audience wall
+    private static final double HEADING_DEG = 180.0;                   // facing the red wall (whole auto)
 
-    // ---- Garden: sweep toward the blue wall (as 2HB) ----
-    private static final double GARDEN_END_X = 144.0 - GARDEN_END_FRONT_GAP_IN - HALF_LENGTH;   // 138.1
+    // ---- Garden: sweep toward the red wall (as 2HR) ----
+    private static final double GARDEN_END_X = GARDEN_END_FRONT_GAP_IN + HALF_LENGTH;   // 5.9
 
-    // ---- Shots 2 and 3 at the preload spot (BLUE FAR aim point, as the preload) ----
-    private static final int    BLUE_FAR_PIPELINE = 3;      // Limelight pipeline, tags 42-45
+    // ---- Shots 2 and 3 at the preload spot (RED AUDIENCE aim point, as the preload) ----
+    private static final int    RED_AUDIENCE_PIPELINE = 1;  // Limelight pipeline, tags 34-37
     /** Feed time for shots 2 and 3 (12/29: 2 s; the preload keeps the shared FEED_S, 3 s). */
     private static final double SHOT_FEED_S = 2.0;
 
-    // ---- Blue flower (on the blue wall, center 48 in from the far wall; as 2HB Flower) ----
-    /** Robot line at the flower: flower center 96, 3 in toward the audience wall (as 2HB Flower). */
-    private static final double FLOWER_Y = 93.0;
-    /** Robot center x at the END of the drive-in: 144 - (6 + BLUE_FLOWER_GAP_IN + 4.5 + 8.9) (130.6 at gap -6). */
-    private static final double FLOWER_STOP_X = 144.0 - flowerCenterFromWall(BLUE_FLOWER_GAP_IN);
-    /** Robot center x at the bar-down spot (12 in short): 144 - (6 + 12 + 4.5 + 8.9) = 112.6. */
-    private static final double FLOWER_STRAFE_X = 144.0 - flowerCenterFromWall(FLOWER_STRAFE_GAP_IN);
-    /** Drive into the flower (0.50 as 2HR Flower Return; shared FLOWER_POWER is 0.30). */
-    private static final double HB_FLOWER_POWER = 0.50;
-    /** The flower curve turns in toward the flower below this y (robot clear of the far wall). */
-    private static final double CURVE_Y = 120.0;
+    // ---- Flower 2 (on the red wall, center 48 in from the audience wall; as 2HR Flower) ----
+    private static final double FLOWER_Y = 48.0;
+    /** Robot center x at the END of the slow drive-in: 6 - 3 + 4.5 + 8.9 = 16.4. */
+    private static final double FLOWER_STOP_X = flowerCenterFromWall(RED_FLOWER_GAP_IN);
+    /** Robot center x at the bar-down spot (12 in short): 6 + 12 + 4.5 + 8.9 = 31.4. */
+    private static final double FLOWER_STRAFE_X = flowerCenterFromWall(FLOWER_STRAFE_GAP_IN);
+    /** Slow drive into the flower (12/29: 0.50, this auto only; shared FLOWER_POWER is 0.30). */
+    private static final double HR_FLOWER_POWER = 0.50;
 
-    // ---- Park (2HB's spot) ----
-    private static final double LANE_X = 116.0;             // robot center x on the lane (as 2HB)
-    private static final double PARK_Y = 47.6;              // as 2HB
-    /** Robot center x with the flower bar touching the blue wall (as 2HB). */
-    private static final double WALL_TOUCH_X = 131.2;
+    // ---- Park (2HR's spot) ----
+    private static final double LANE_X = 26.0;              // robot center x on the lane (as 2HR)
+    private static final double PARK_Y = 91.4;              // as 2HR
+    /** Robot center x with the flower bar touching the red wall (as 2HR). */
+    private static final double WALL_TOUCH_X = 12.8;
     /** The wall push (timer) starts once the robot center is within this of WALL_TOUCH_X. */
     private static final double PUSH_START_IN = 3.0;
 
     // ---- Failsafe (this auto only; the shared PARK_DEADLINE_S is 25 s) ----
-    /** Park from wherever it is at 26 s (as 2HR Flower Return). */
-    private static final double HB_PARK_DEADLINE_S = 26.0;
+    /** 12/29: park from wherever it is at 26 s (more time for shot 3). */
+    private static final double HR_PARK_DEADLINE_S = 26.0;
 
     // =================================================================================
 
-    private static final String NAME = "2HBFR";
+    private static final String NAME = "2HRFR";
     private final Pose start = pose(START_X, START_Y);
 
     private final ElapsedTime autoTimer = new ElapsedTime();
@@ -144,7 +139,7 @@ public class TwoHBFlowerReturn extends OpMode {
         turret.init();
         shooter.setSpeedPercent(SHOOTER_SPEED_PERCENT);
         tagCam = new TagCamera(hardwareMap);
-        tagCam.start(BLUE_FAR_PIPELINE);     // camera only
+        tagCam.start(RED_AUDIENCE_PIPELINE);     // camera only
 
         follower = Constants.createFollower(hardwareMap);
         follower.setStartingPose(start);
@@ -179,7 +174,7 @@ public class TwoHBFlowerReturn extends OpMode {
                 savePose();
                 if (aimingPhase()) aimPreload();
                 updateTags();
-                if (autoTimer.seconds() >= HB_PARK_DEADLINE_S && !isParkingOrDone()) {
+                if (autoTimer.seconds() >= HR_PARK_DEADLINE_S && !isParkingOrDone()) {
                     goParkNow();                        // FAILSAFE: last 5 s
                 } else {
                     advancePhase();
@@ -212,7 +207,7 @@ public class TwoHBFlowerReturn extends OpMode {
 
     private void advancePhase() {
         switch (phase) {
-            case SPINUP:                                         // step 2 (as 2HB)
+            case SPINUP:                                         // step 2 (as 2HR)
                 if (phaseTimer.seconds() >= INTAKE_START_S) intake.setMode(Intake.Mode.COLLECT);
                 if (phaseTimer.seconds() >= GATE_OPEN_S) {
                     shooter.setGateOpen(true);
@@ -228,7 +223,7 @@ public class TwoHBFlowerReturn extends OpMode {
                     follower.followPath(line(follower.getPose(), pose(GARDEN_END_X, START_Y)),
                             GARDEN_POWER, true);
                     phaseTimer.reset();
-                    phase = Phase.SWEEPING;              // step 3 (as 2HB)
+                    phase = Phase.SWEEPING;              // step 3 (as 2HR)
                 }
                 break;
             case SWEEPING:
@@ -248,7 +243,7 @@ public class TwoHBFlowerReturn extends OpMode {
                 break;
             case BACK_1:
                 if (!follower.isBusy()) {
-                    shot2Text = String.format("at the spot at %.1f s, looking for hive tags 42-45",
+                    shot2Text = String.format("at the spot at %.1f s, looking for hive tags 34-37",
                             autoTimer.seconds());
                     phaseTimer.reset();
                     phase = Phase.SHOT2_SPINUP;
@@ -257,8 +252,8 @@ public class TwoHBFlowerReturn extends OpMode {
             case SHOT2_SPINUP:
                 if (!tagsRecent()) {
                     // 12/30: no tag -> keep waiting (no flower without shooting); the failsafe parks.
-                    shot2Text = String.format("WAITING for hive tags 42-45 (parks at %.0f s if none)",
-                            HB_PARK_DEADLINE_S);
+                    shot2Text = String.format("WAITING for hive tags 34-37 (parks at %.0f s if none)",
+                            HR_PARK_DEADLINE_S);
                 } else if ((shooter.isAtSpeed() && !turret.isMoving()) || phaseTimer.seconds() >= READY_MAX_S) {
                     shot2Text = String.format("SHOOTING at %.1f s (tags %s)", autoTimer.seconds(), tagCam.getIds());
                     openGate();
@@ -272,7 +267,7 @@ public class TwoHBFlowerReturn extends OpMode {
                     goToFlower();
                 }
                 break;
-            case FLOWER_DRIVE:                                   // step 5 (as 2HB Flower)
+            case FLOWER_DRIVE:                                   // step 5 (as 2HR Flower)
                 if (!follower.isBusy()) {
                     intake.setFlowerEngaged(true);      // bar DOWN
                     flowerText = String.format("lowering the bar at %.1f s", autoTimer.seconds());
@@ -283,7 +278,7 @@ public class TwoHBFlowerReturn extends OpMode {
             case FLOWER_BAR:
                 if (phaseTimer.seconds() >= FLOWER_BAR_DOWN_S) {
                     follower.followPath(line(follower.getPose(), pose(FLOWER_STOP_X, FLOWER_Y)),
-                            HB_FLOWER_POWER, true);
+                            HR_FLOWER_POWER, true);
                     flowerText = String.format("driving in at %.1f s (stop x %.1f)",
                             autoTimer.seconds(), FLOWER_STOP_X);
                     phaseTimer.reset();
@@ -318,7 +313,7 @@ public class TwoHBFlowerReturn extends OpMode {
                 break;
             case BACK_2:
                 if (!follower.isBusy()) {
-                    shot3Text = String.format("at the spot at %.1f s, looking for hive tags 42-45",
+                    shot3Text = String.format("at the spot at %.1f s, looking for hive tags 34-37",
                             autoTimer.seconds());
                     phaseTimer.reset();
                     phase = Phase.SHOT3_SPINUP;
@@ -326,8 +321,8 @@ public class TwoHBFlowerReturn extends OpMode {
                 break;
             case SHOT3_SPINUP:
                 if (!tagsRecent()) {
-                    shot3Text = String.format("WAITING for hive tags 42-45 (parks at %.0f s if none)",
-                            HB_PARK_DEADLINE_S);
+                    shot3Text = String.format("WAITING for hive tags 34-37 (parks at %.0f s if none)",
+                            HR_PARK_DEADLINE_S);
                 } else if ((shooter.isAtSpeed() && !turret.isMoving()) || phaseTimer.seconds() >= READY_MAX_S) {
                     shot3Text = String.format("SHOOTING at %.1f s (tags %s)", autoTimer.seconds(), tagCam.getIds());
                     openGate();
@@ -343,7 +338,7 @@ public class TwoHBFlowerReturn extends OpMode {
                 break;
             case PARKING:
                 // The park drive runs on into the wall; the push timer starts near the wall.
-                if (follower.getPose().getX() >= WALL_TOUCH_X - PUSH_START_IN || !follower.isBusy()) {
+                if (follower.getPose().getX() <= WALL_TOUCH_X + PUSH_START_IN || !follower.isBusy()) {
                     phaseTimer.reset();
                     phase = Phase.WALL_PUSH;
                 }
@@ -351,7 +346,7 @@ public class TwoHBFlowerReturn extends OpMode {
             case WALL_PUSH:
                 if (phaseTimer.seconds() >= PUSH_S || !follower.isBusy()) {
                     if (follower.isBusy()) follower.breakFollowing();
-                    Pose p = follower.getPose();     // flower bar on the blue wall: X is known
+                    Pose p = follower.getPose();     // flower bar on the red wall: X is known
                     follower.setPose(new Pose(WALL_TOUCH_X, p.getY(), p.getHeading()));
                     finish(Phase.FINISHED);
                 }
@@ -367,13 +362,13 @@ public class TwoHBFlowerReturn extends OpMode {
         intake.setFeeding(true);
     }
 
-    // ---- Moves (always facing the blue wall) ------------------------------------------
+    // ---- Moves (always facing the red wall) -------------------------------------------
 
     /** Step 5: gate closed, flywheel KEEPS running, intake collects. One curve from the
-     *  preload spot down to the bar-down spot (FLOWER_STRAFE_X, FLOWER_Y): first along the
-     *  far-wall side, then bending over toward the flower's x. Stays right of the blue hive
-     *  leg (99, 96): robot left edge 104.9 - 8.9 = 96.0 only near the far wall (y above 120),
-     *  103.7 at the flower. */
+     *  preload spot up to the bar-down spot (FLOWER_STRAFE_X, FLOWER_Y): first along the
+     *  audience-wall side, then bending in toward the flower's x. Stays well left of the hive
+     *  leg (45, 48): robot right edge at most 39.1 + 8.9 = 48.0 only near the audience wall
+     *  (y below 24), 40.3 at the flower. */
     private void goToFlower() {
         shooter.setGateOpen(false);
         intake.setFeeding(false);
@@ -381,8 +376,8 @@ public class TwoHBFlowerReturn extends OpMode {
         Pose now = follower.getPose();
         Pose spot = pose(FLOWER_STRAFE_X, FLOWER_Y);
         PathChain toFlower = follower.pathBuilder()
-                .addPath(new BezierCurve(pose(now.getX(), now.getY()), pose(now.getX(), CURVE_Y),
-                        pose(FLOWER_STRAFE_X, CURVE_Y - 8.0), spot))
+                .addPath(new BezierCurve(pose(now.getX(), now.getY()), pose(now.getX(), 24.0),
+                        pose(FLOWER_STRAFE_X, 32.0), spot))
                 .setConstantHeadingInterpolation(Math.toRadians(HEADING_DEG))
                 .setTimeoutConstraint(850.0)
                 .build();
@@ -397,8 +392,8 @@ public class TwoHBFlowerReturn extends OpMode {
         intake.setMode(Intake.Mode.COLLECT);
         Pose now = follower.getPose();
         PathChain back = follower.pathBuilder()
-                .addPath(new BezierCurve(pose(now.getX(), now.getY()), pose(FLOWER_STRAFE_X, CURVE_Y - 8.0),
-                        pose(START_X, CURVE_Y), start))
+                .addPath(new BezierCurve(pose(now.getX(), now.getY()), pose(FLOWER_STRAFE_X, 32.0),
+                        pose(START_X, 24.0), start))
                 .setConstantHeadingInterpolation(Math.toRadians(HEADING_DEG))
                 .setTimeoutConstraint(850.0)
                 .build();
@@ -450,27 +445,27 @@ public class TwoHBFlowerReturn extends OpMode {
         phase = Phase.PARKING;
     }
 
-    /** From where the robot is: one curve onto the lane (x LANE_X), down the lane toward the
-     *  audience wall, then one curve bending into the blue wall at y PARK_Y, straight on into
-     *  the wall: one drive, no stops. From the preload spot the first curve moves the robot
-     *  away from the blue hive leg (99, 96) toward the lane. */
+    /** From where the robot is: one curve onto the lane (x LANE_X), up the lane, then one
+     *  curve bending into the red wall at y PARK_Y, straight on into the wall: one drive,
+     *  no stops. From the preload spot the first curve keeps the robot's right edge left of
+     *  the hive leg (45, 48). */
     private PathChain buildPark() {
         Pose now = follower.getPose();
         double x = now.getX(), y = now.getY();
-        double laneStartY = Math.max(y - 32.0, PARK_Y + 12.0);
+        double laneStartY = Math.min(y + 32.0, PARK_Y - 12.0);
         com.pedropathing.paths.PathBuilder b = follower.pathBuilder();
-        Pose wallEnd = pose(WALL_TOUCH_X + PUSH_PAST_IN, PARK_Y);       // past the wall: pushes
-        if (y - laneStartY >= 12.0) {
+        Pose wallEnd = pose(WALL_TOUCH_X - PUSH_PAST_IN, PARK_Y);       // past the wall: pushes
+        if (laneStartY - y >= 12.0) {
             Pose laneStart = pose(LANE_X, laneStartY);
-            Pose bendEnd = pose(LANE_X + 6.0, PARK_Y);
-            b.addPath(new BezierCurve(pose(x, y), pose(x, y - 10.0), pose(LANE_X, y - 12.0), laneStart))
+            Pose bendEnd = pose(LANE_X - 6.0, PARK_Y);
+            b.addPath(new BezierCurve(pose(x, y), pose(x, y + 10.0), pose(LANE_X, y + 12.0), laneStart))
              .setConstantHeadingInterpolation(Math.toRadians(HEADING_DEG))
-             .addPath(new BezierCurve(laneStart, pose(LANE_X, PARK_Y + 4.0), pose(LANE_X + 2.0, PARK_Y), bendEnd))
+             .addPath(new BezierCurve(laneStart, pose(LANE_X, PARK_Y - 4.0), pose(LANE_X - 2.0, PARK_Y), bendEnd))
              .setConstantHeadingInterpolation(Math.toRadians(HEADING_DEG))
              .addPath(new BezierLine(bendEnd, wallEnd))
              .setConstantHeadingInterpolation(Math.toRadians(HEADING_DEG));
         } else {
-            // Already low on the field (not expected in this auto): to the lane, down, into the wall.
+            // Already high up the field (not expected in this auto): to the lane, up, into the wall.
             b.addPath(new BezierLine(pose(x, y), pose(LANE_X, PARK_Y)))
              .setConstantHeadingInterpolation(Math.toRadians(HEADING_DEG))
              .addPath(new BezierLine(pose(LANE_X, PARK_Y), wallEnd))
@@ -494,7 +489,7 @@ public class TwoHBFlowerReturn extends OpMode {
     // ---- Aim (same math as the TeleOp) ------------------------------------------------
 
     private void aimPreload() {
-        preloadAimText = aimAt(RobotConstants.Aim.BLUE_FAR_AIM_X, RobotConstants.Aim.BLUE_FAR_AIM_Y, PRELOAD_TRIM_DEG);
+        preloadAimText = aimAt(RobotConstants.Aim.RED_AUDIENCE_AIM_X, RobotConstants.Aim.RED_AUDIENCE_AIM_Y, PRELOAD_TRIM_DEG);
     }
 
     /** Points the turret at (ax, ay) from the current pose with AimMath (same math and
@@ -514,7 +509,7 @@ public class TwoHBFlowerReturn extends OpMode {
     // ---- Tags -----------------------------------------------------------------------
 
     private void updateTags() {
-        tagCam.setPipeline(BLUE_FAR_PIPELINE);
+        tagCam.setPipeline(RED_AUDIENCE_PIPELINE);
         tagCam.update();
         if (tagCam.hasTags() && phase != Phase.READY) {
             if (firstSeenAt < 0) firstSeenAt = autoTimer.seconds();

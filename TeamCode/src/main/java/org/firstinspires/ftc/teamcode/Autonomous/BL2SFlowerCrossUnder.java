@@ -23,7 +23,7 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
 
 /*
  * =====================================================================================
- *  1LB FLOWER HIVE  (blue, AUDIENCE side, 2026-12-30)  Driver Station: "1LB Flower Hive"
+ *  1LB FLOWER HIVE  (blue, AUDIENCE side, 2026-12-30)  Driver Station: "BL - 2S + Flower Cross under" (was "1LB Flower Hive")
  *  Blue copy of 1LR Flower Hive with the BLUE positions and angles of 1LB / 1LB Flower
  *  Return (NOT a mirror): red turned 180 deg around the field center
  *  (x -> 144 - x, y -> 144 - y, heading + 180). Preload, the blue audience-wall flower,
@@ -61,8 +61,8 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
  *  red's turned around, NOT measured.
  * =====================================================================================
  */
-@Autonomous(name = "1LB Flower Hive", group = "Pedro Pathing")
-public class OneLBFlowerHive extends OpMode {
+@Autonomous(name = "BL - 2S + Flower Cross under", group = "Pedro Pathing")   // 12/30: was "1LB Flower Hive"
+public class BL2SFlowerCrossUnder extends OpMode {
 
     // =================================================================================
     //  SETTINGS  (this auto only; shared ones: config/AutoConstants)

@@ -23,119 +23,121 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
 
 /*
  * =====================================================================================
- *  1LR FLOWER RETURN  (red, FAR side, 2026-12-29) Driver Station: "1LR Flower Return"
- *  Copy of 1LR Flower, but NOT under the hive: preload, flower 1 pickup, then back to the
- *  SAME start / preload spot and a second shot from there (same aim, speed and trim as the
- *  preload). Then the 1LR park.
+ *  1LB FLOWER RETURN  (BLUE, AUDIENCE side, 2026-12-29)  Driver Station: "BL - 2S + Flower" (was "1LB Flower Return")
+ *  Blue copy of 1LR Flower Return: preload, pickup from the blue AUDIENCE-wall flower, back
+ *  to the same start / preload spot, second shot, then the 1LB park. Blue is NOT a mirror:
+ *  every position is 1LR Flower Return's turned 180 deg around the field center
+ *  (x -> 144 - x, y -> 144 - y, heading + 180), so the robot moves and turns the same way
+ *  relative to itself, and the turret turns the same way, as in the red auto.
  *
- *  SHARED settings are in config/AutoConstants; turret aim numbers and the aim points in
- *  RobotConstants; aiming uses components/AimMath. This file keeps only what is its own
- *  (SETTINGS below), so tuning it never changes 1LR, 1LR Flower or the HR autos.
+ *  SHARED settings are in config/AutoConstants; aim points in RobotConstants; aiming uses
+ *  components/AimMath. This file keeps only what is its own (SETTINGS below).
  *
  *  Field: x 0 = red wall, x 144 = blue wall, y 0 = audience wall, y 144 = far wall.
  *
- *  1. START (as 1LR / 1LR Flower): facing the RED wall, RIGHT side flush on the FAR wall,
- *     BACK of the robot on the center line. Robot center (63.1, 135.8), heading 180.
- *  2. PRELOAD: flywheel on (LR_SHOOTER_SPEED_PERCENT), turret aims at the RED FAR aim point
- *     (+ LR_PRELOAD_TRIM_DEG); Limelight pipeline 0 (tags 30-33). From LR_GATE_OPEN_S on, it
- *     shoots as soon as a red far hive tag was seen in the last TAG_RECENT_S: gate open, feed
- *     FEED_S. No tag by LR_TAG_WAIT_DEADLINE_S: preload, flower and second shot are skipped.
- *  3. FLOWER 1 (flywheel KEEPS running, intake collects), as 1LR Flower:
- *     a. curve to (FLOWER_X, FLOWER_STRAFE_Y) = (45, 112.6), turning to face the FAR wall.
- *     b. bar DOWN, c. slowly in to y FLOWER_STOP_Y, c2. (12/29) back 0.5 in, still in the
- *     flower (FLOWER_POWER, 1 s at most), d. hold FLOWER_HOLD_S,
+ *  1. START (as 1LB): facing the BLUE wall (0 deg), RIGHT side flush on the AUDIENCE wall,
+ *     BACK of the robot on the center line. Robot center (80.9, 8.2). The flower (audience
+ *     wall, center 48 in from the blue wall, x 96) is in front of the robot.
+ *  2. PRELOAD: flywheel on (LR_SHOOTER_SPEED_PERCENT), hood LR_PRELOAD_HOOD, turret aims at
+ *     the BLUE AUDIENCE aim point (+ LR_PRELOAD_TRIM_DEG); Limelight pipeline 2 (tags 38-41).
+ *     From LR_GATE_OPEN_S on, it shoots as soon as a tag was seen in the last TAG_RECENT_S:
+ *     gate open, feed FEED_S. No tag by LR_TAG_WAIT_DEADLINE_S: everything skipped, parks.
+ *  3. FLOWER (flywheel KEEPS running, intake collects), as 1LR Flower Return:
+ *     a. curve to (FLOWER_X, FLOWER_STRAFE_Y) = (99, 31.4), turning to face the AUDIENCE
+ *        wall (-90 deg); the turn only starts at (TURN_START_X, TURN_START_Y).
+ *     b. bar DOWN, c. slowly in to y FLOWER_STOP_Y, c2. back 0.5 in, still in the flower
+ *     (FLOWER_POWER, 1 s at most), d. hold FLOWER_HOLD_S,
  *     e. back out to FLOWER_STRAFE_Y with the bar down, bar UP.
- *  4. BACK TO THE START SPOT + SECOND SHOT: the flower curve in reverse (turning back to face
- *     the red wall on its first part, so no corner crosses the center line or touches the
- *     flower), to the start pose. Same shot as the preload: red FAR aim point, pipeline 0,
- *     LR_SHOOTER_SPEED_PERCENT, its own trim LR_SECOND_TRIM_DEG. Shoots when a tag was seen in the last
- *     TAG_RECENT_S and the flywheel is at speed (or READY_MAX_S): gate open, feed FEED_S.
+ *  4. BACK TO THE START SPOT + SECOND SHOT: the flower curve in reverse, to the start pose.
+ *     Blue audience aim point, pipeline 2, LR_SHOOTER_SPEED_PERCENT, LR_SHOT_HOOD,
+ *     LR_SECOND_TRIM_DEG. Shoots when a tag was seen in the last TAG_RECENT_S and the
+ *     flywheel is at speed (or READY_MAX_S): gate open, feed FEED_S.
  *     No tag by LR_SECOND_TAG_WAIT_DEADLINE_S: skips it.
- *  5. PARK (12/29: same as 1LR): from the start spot one smooth curve off the far wall,
- *     bending left to (LANE_X, PARK_Y) facing the red wall, then on into the red wall in the
- *     same drive (no stop); after PUSH_S at the wall the pose x is set to WALL_TOUCH_X.
- *     From anywhere else (failsafe at the flower): to y CLEAR_Y, left to TURN_X, to the lane,
- *     then on into the wall.
+ *  5. PARK (as 1LB): one smooth curve off the audience wall, bending right to
+ *     (LANE_X, PARK_Y) facing the blue wall, then on into the blue wall in the same drive
+ *     (blue loading zone, white lines); after PUSH_S at the wall the pose x is set to
+ *     WALL_TOUCH_X. From anywhere else (failsafe at the flower): to y CLEAR_Y, right to
+ *     TURN_X (clear of the blue hive legs), to the lane, then on into the wall.
  *  FAILSAFE: at PARK_DEADLINE_S (AutoConstants, 25 s) it parks from wherever it is.
+ *
+ *  First version 12/29: speed / hood / trims copied from red; the shot is about 55 in (red
+ *  about 46 in). Flower depth uses the red flower numbers. Blue hive leg x (99) is red's
+ *  measured 45 turned around, NOT measured.
  * =====================================================================================
  */
-@Autonomous(name = "1LR Flower Return", group = "Pedro Pathing")
-public class OneLRFlowerReturn extends OpMode {
+@Autonomous(name = "BL - 2S + Flower", group = "Pedro Pathing")   // 12/30: was "1LB Flower Return"
+public class BL2SFlower extends OpMode {
 
     // =================================================================================
     //  SETTINGS  (this auto only; shared ones: config/AutoConstants)
     // =================================================================================
 
-    // ---- Start: facing the red wall, right side on the far wall, back on the center line ----
-    private static final double FLOWER_X = 45.0;                 // robot line at the flower: 3 in left of flower 1 center (48) (12/29: back to 45, away from the center line)
-    /** Back of the robot on the 72 in seam (center line), measured 12/29: 72 - 8.9 = 63.1.
-     *  (Was 59.9 from a guess of the flower base width.) */
-    private static final double START_X = 72.0 - HALF_LENGTH;                             // 63.1
-    private static final double START_Y = 144.0 - HALF_WIDTH;                             // 135.8
-    private static final double START_HEADING_DEG = 180.0;      // facing the red wall (12/29: was 270)
+    // ---- Start (as 1LB): facing the blue wall, right side on the audience wall, back on the center line ----
+    private static final double START_X = 72.0 + HALF_LENGTH;                             // 80.9
+    private static final double START_Y = HALF_WIDTH;                                     // 8.2
+    private static final double START_HEADING_DEG = 0.0;        // facing the blue wall
 
-    // ---- Preload (1LR only; the HR autos keep theirs in AutoConstants) ----
-    /** Flywheel speed for this auto. The shot is about 46 in; start at 51% and lower if long. */
-    private static final int    LR_SHOOTER_SPEED_PERCENT = 48;   // 12/29: 50 -> 45 -> 48
-    /** Preload aim trim, + = left. NOT the HR preload trim (10.5, a different spot). */
-    private static final double LR_PRELOAD_TRIM_DEG = -12.0;   // 12/30: -18 -> -12 (as 1LR Flower Hive; -18 went right of the hive)
-    /** Earliest preload shot, seconds after PLAY (this auto only; the shared GATE_OPEN_S is 3). */
-    private static final double LR_GATE_OPEN_S = 6.0;           // 12/29: 3 -> 5 -> 6
-    private static final int    RED_FAR_PIPELINE = 0;           // Limelight pipeline, tags 30-33
-    /** Give up waiting for a hive tag at this time (seconds after PLAY) and park.
-     *  1LR only: change it here without touching the HR failsafe. */
+    // ---- Preload ----
+    /** Flywheel speed for both shots. Copied from red (48%); this shot is about 55 in. */
+    private static final int    LR_SHOOTER_SPEED_PERCENT = 48;
+    /** Preload aim trim, + = left. -18 as red (the turret turns left here too). */
+    private static final double LR_PRELOAD_TRIM_DEG = -6.0;   // 12/29: -18 shot about 5 in right of the hive (1LB): 12 deg left
+    /** Earliest preload shot, seconds after PLAY. */
+    private static final double LR_GATE_OPEN_S = 6.0;
+    private static final int    BLUE_AUDIENCE_PIPELINE = 2;     // Limelight pipeline, tags 38-41
+    /** Give up waiting for a hive tag at this time (seconds after PLAY) and park. */
     private static final double LR_TAG_WAIT_DEADLINE_S = 25.0;
 
-    // ---- Flower 1 pickup: line up at the flower, facing the far wall ----
-    /** The curve to the flower: no turning before this point (12.1 in robot corner reach:
-     *  56 + 12.1 = 68.1 < 72 center line; 120 + 12.1 = 132.1 < 138 flower base). */
-    private static final double TURN_START_X = 56.0, TURN_START_Y = 120.0;
-    private static final double FLOWER_HEADING_DEG = 90.0;      // facing the far wall
-    /** Robot center y at the strafe spot (12 in short): 144 - (6 + 12 + 4.5 + 8.9) = 112.6. */
-    private static final double FLOWER_STRAFE_Y = 144.0 - flowerCenterFromWall(FLOWER_STRAFE_GAP_IN);
-    /** Robot center y at the end of the drive-in: 144 - (6 - 3 + 4.5 + 8.9) = 127.6. */
-    private static final double FLOWER_STOP_Y = 144.0 - flowerCenterFromWall(RED_FLOWER_GAP_IN - 2.0);  // 2 in further in than 2HR Flower (12/29): 129.6
+    // ---- Flower pickup: the blue audience-wall flower (center x 96), facing the audience wall ----
+    /** Robot line at the flower: 3 in toward the blue wall from the flower center, as red's
+     *  45 (3 in toward the red wall from 48) turned around. */
+    private static final double FLOWER_X = 99.0;
+    /** The curve to the flower: no turning before this point (red's (56, 120) turned around:
+     *  88 - 12.1 = 75.9 > 72 center line; 24 - 12.1 = 11.9 > 6 flower base). */
+    private static final double TURN_START_X = 88.0, TURN_START_Y = 24.0;
+    /** Facing the AUDIENCE wall. -90 (not 270) so every turn is the short 90 deg one. */
+    private static final double FLOWER_HEADING_DEG = -90.0;
+    /** Robot center y at the strafe spot (12 in short): 6 + 12 + 4.5 + 8.9 = 31.4. */
+    private static final double FLOWER_STRAFE_Y = flowerCenterFromWall(FLOWER_STRAFE_GAP_IN);
+    /** Robot center y at the end of the drive-in (red flower numbers, 2 in further in): 14.4. */
+    private static final double FLOWER_STOP_Y = flowerCenterFromWall(RED_FLOWER_GAP_IN - 2.0);
 
     // ---- Second shot: back at the start / preload spot, same aim as the preload ----
-    /** Give up waiting for a hive tag at the second shot at this time (this auto only). */
+    /** Give up waiting for a hive tag at the second shot at this time. */
     private static final double LR_SECOND_TAG_WAIT_DEADLINE_S = 25.0;
-    /** Second shot aim trim, + = left (12/29: own trim, 2 deg left of the preload's -18). */
-    private static final double LR_SECOND_TRIM_DEG = -16.0;
-    /** Second shot hood: 0.52 = all the way DOWN, 0.00 = all the way UP (smaller = higher).
-     *  12/29: 1/3 of the way up: 0.52 - 0.52 / 3 = 0.35. Back down for the park. */
-    private static final double LR_SHOT_HOOD = 0.26;  // 12/29: 50% up: 0.52 - 0.50 * 0.52 = 0.26 (tried 3/4 up 0.13, 60% up 0.21)
-    /** Preload hood (12/29: 0.35 -> 0.25, own setting; the second shot keeps LR_SHOT_HOOD). */
-    private static final double LR_PRELOAD_HOOD = 0.26;  // 12/29: 50% up: 0.52 - 0.50 * 0.52 = 0.26 (tried 3/4 up 0.13, 60% up 0.21)
+    /** Second shot aim trim, + = left (as red: 2 deg left of the preload's -18). */
+    private static final double LR_SECOND_TRIM_DEG = -4.0;    // 12/29: -16 -> -4, moved with the preload (12 deg left)
+    /** Hoods: 0.52 = all the way DOWN, 0.00 = all the way UP. 50% up, as red. */
+    private static final double LR_SHOT_HOOD = 0.26;            // second shot
+    private static final double LR_PRELOAD_HOOD = 0.26;
 
-    // ---- Hive legs (only to route the park around them) ----
-    /** Hive legs on the red side: x from the red wall, MEASURED 12/29. */
-    private static final double HIVE_RED_LEG_X = 45.0;
-    /** Far-side hive legs y: GUESS (not measured). */
-    private static final double HIVE_FAR_LEG_Y = 96.0;
-    /** Park: the robot only starts turning to face the red wall left of this x, so a corner
-     *  can't swing into the red hive leg: 45 - 12.1 (robot center to corner) - 1 = 31.9. */
-    private static final double TURN_X = HIVE_RED_LEG_X - Math.hypot(HALF_LENGTH, HALF_WIDTH) - 1.0;
+    // ---- Blue hive legs (only to route the failsafe park around them) ----
+    /** Hive legs on the blue side: x 99 = red's measured 45 turned around (NOT measured). */
+    private static final double HIVE_BLUE_LEG_X = 144.0 - 45.0;
+    /** Audience-side hive legs y: GUESS (not measured; red's far legs 96 turned around). */
+    private static final double HIVE_NEAR_LEG_Y = 48.0;
+    /** Park: the robot only starts turning to face the blue wall right of this x:
+     *  99 + 12.1 (robot center to corner) + 1 = 112.1. */
+    private static final double TURN_X = HIVE_BLUE_LEG_X + Math.hypot(HALF_LENGTH, HALF_WIDTH) + 1.0;
 
-    // ---- Park: red loading zone, 17 in toward the far wall from the 2HR park ----
-    /** First leg: straight toward the audience wall to this y, so the robot is clear of the
-     *  flower before it moves sideways or turns (robot edge at most 120 + 12.1 = 132.1, flower
-     *  base from 138). */
-    private static final double CLEAR_Y = 120.0;
-    private static final double LANE_X = 26.0;      // where the turn ends, as the red lane
-    private static final double PARK_Y = 91.4 + 30.0;   // 121.4: 2HR park y + 30 in (12/29: +17 -> +20 -> +25 -> +30, further right)
-    private static final double PARK_HEADING_DEG = 180.0;   // facing the red wall
-    /** Robot center x with the flower bar touching the red wall (as the HR autos). */
-    private static final double WALL_TOUCH_X = 12.8;
-    /** 1LR park curve from the start spot (as 1LR): first pull toward the audience wall to
-     *  this y, then bend in toward the red wall through this x. */
-    private static final double CURVE_DOWN_Y = 112.0;
-    private static final double CURVE_IN_X = 50.0;
-    /** The wall-push timer starts when the robot is this close to WALL_TOUCH_X (as 1LR). */
+    // ---- Park (as 1LB): blue loading zone along the blue wall ----
+    /** First the robot moves off the audience wall to at least this y, clear of the flower. */
+    private static final double CLEAR_Y = 24.0;
+    private static final double LANE_X = 118.0;
+    private static final double PARK_Y = 144.0 - (91.4 + 30.0); // 22.6: 1LR's 121.4 turned around
+    private static final double PARK_HEADING_DEG = 0.0;         // facing the blue wall
+    /** Robot center x with the flower bar touching the blue wall. */
+    private static final double WALL_TOUCH_X = 144.0 - 12.8;    // 131.2
+    /** 1LB park curve from the start spot: first off the audience wall to this y, then bend
+     *  in toward the blue wall through this x. */
+    private static final double CURVE_UP_Y = 32.0;
+    private static final double CURVE_IN_X = 94.0;
+    /** The wall-push timer starts when the robot is this close to WALL_TOUCH_X. */
     private static final double PUSH_START_IN = 3.0;
 
     // =================================================================================
 
-    private static final String NAME = "1LRFR";
+    private static final String NAME = "1LBFR";
     private final Pose start = new Pose(START_X, START_Y, Math.toRadians(START_HEADING_DEG));
 
     private final ElapsedTime autoTimer = new ElapsedTime();
@@ -149,9 +151,10 @@ public class OneLRFlowerReturn extends OpMode {
     private Phase phase = Phase.READY;
     private String preloadAimText = "not aimed yet", shotText = "not yet", flowerText = "not yet";
     private String secondShotText = "not yet", secondAimText = "not yet";
-    private final int tagPipeline = RED_FAR_PIPELINE;   // far (0) for both shots
+    private final int tagPipeline = BLUE_AUDIENCE_PIPELINE;   // blue audience (2) for both shots
     private double firstSeenAt = -1, lastSeenAt = -1;
     private int mostTags = 0;
+    private double nudgeStartY = 0;   // y where the 0.5 in back-up in the flower started
 
     private enum Phase {
         READY, SPINUP, PRELOAD_FEED, TO_FLOWER, FLOWER_BAR, FLOWER_IN, FLOWER_NUDGE, FLOWER_HOLD, FLOWER_BACKOUT,
@@ -171,7 +174,7 @@ public class OneLRFlowerReturn extends OpMode {
         turret.init();
         shooter.setSpeedPercent(LR_SHOOTER_SPEED_PERCENT);
         tagCam = new TagCamera(hardwareMap);
-        tagCam.start(RED_FAR_PIPELINE);     // camera only
+        tagCam.start(BLUE_AUDIENCE_PIPELINE);   // camera only
 
         follower = Constants.createFollower(hardwareMap);
         follower.setStartingPose(start);
@@ -244,7 +247,7 @@ public class OneLRFlowerReturn extends OpMode {
                 } else if (phaseTimer.seconds() < LR_GATE_OPEN_S) {
                     shotText = "spinning up";
                 } else if (!tagsRecent()) {
-                    shotText = String.format("WAITING for hive tags 30-33 (parks at %.0f s if none)",
+                    shotText = String.format("WAITING for hive tags 38-41 (parks at %.0f s if none)",
                             LR_TAG_WAIT_DEADLINE_S);
                 } else {
                     shotText = String.format("SHOOTING at %.1f s (tags %s)", autoTimer.seconds(), tagCam.getIds());
@@ -284,17 +287,22 @@ public class OneLRFlowerReturn extends OpMode {
                     if (follower.isBusy()) follower.breakFollowing();   // stopped short (base?)
                     flowerText = String.format("%s -> in the flower at %.1f s, heading %.1f deg",
                             flowerText, autoTimer.seconds(), Math.toDegrees(follower.getPose().getHeading()));
-                    // 12/29: then back 0.5 in (was 1 in), still in the flower (bar down, intake running).
+                    // 12/29: then back 0.5 in, still in the flower (bar down, intake running).
+                    // A 0.5 in path is too short for Pedro (it counts as already there and does
+                    // not move), so aim 3 in back and STOP once the robot has moved 0.5 in.
                     Pose now = follower.getPose();
-                    follower.followPath(line(now, flowerPose(now.getY() - 0.5)), FLOWER_POWER, true);
+                    nudgeStartY = now.getY();
+                    follower.followPath(line(now, flowerPose(now.getY() + 3.0)), FLOWER_POWER, true);   // back = away from the audience wall
                     phaseTimer.reset();
                     phase = Phase.FLOWER_NUDGE;
                 }
                 break;
             case FLOWER_NUDGE:
-                if (!follower.isBusy() || phaseTimer.seconds() >= 1.0) {
+                if (Math.abs(follower.getPose().getY() - nudgeStartY) >= 0.5
+                        || !follower.isBusy() || phaseTimer.seconds() >= 1.0) {
                     if (follower.isBusy()) follower.breakFollowing();
-                    flowerText = String.format("%s -> back 0.5 in, picking up at %.1f s", flowerText, autoTimer.seconds());
+                    flowerText = String.format("%s -> back %.1f in, picking up at %.1f s", flowerText,
+                            Math.abs(follower.getPose().getY() - nudgeStartY), autoTimer.seconds());
                     phaseTimer.reset();
                     phase = Phase.FLOWER_HOLD;
                 }
@@ -319,7 +327,7 @@ public class OneLRFlowerReturn extends OpMode {
                 break;
             case TO_SECOND_SHOT:
                 if (!follower.isBusy()) {
-                    secondShotText = String.format("back at the spot at %.1f s, looking for hive tags 30-33",
+                    secondShotText = String.format("back at the spot at %.1f s, looking for hive tags 38-41",
                             autoTimer.seconds());
                     phaseTimer.reset();
                     phase = Phase.SECOND_SPINUP;
@@ -330,7 +338,7 @@ public class OneLRFlowerReturn extends OpMode {
                     secondShotText = String.format("SKIPPED: no hive tag by %.0f s", LR_SECOND_TAG_WAIT_DEADLINE_S);
                     goParkNow();
                 } else if (!tagsRecent()) {
-                    secondShotText = String.format("WAITING for hive tags 30-33 (parks at %.0f s if none)",
+                    secondShotText = String.format("WAITING for hive tags 38-41 (parks at %.0f s if none)",
                             LR_SECOND_TAG_WAIT_DEADLINE_S);
                 } else if ((shooter.isAtSpeed() && !turret.isMoving()) || phaseTimer.seconds() >= READY_MAX_S) {
                     secondShotText = String.format("SHOOTING at %.1f s (tags %s)", autoTimer.seconds(), tagCam.getIds());
@@ -349,7 +357,7 @@ public class OneLRFlowerReturn extends OpMode {
                 break;
             case PARKING:
                 // The park drive runs on into the wall; the push timer starts near the wall (as 1LR).
-                if (follower.getPose().getX() <= WALL_TOUCH_X + PUSH_START_IN || !follower.isBusy()) {
+                if (follower.getPose().getX() >= WALL_TOUCH_X - PUSH_START_IN || !follower.isBusy()) {
                     phaseTimer.reset();
                     phase = Phase.WALL_PUSH;
                 }
@@ -357,7 +365,7 @@ public class OneLRFlowerReturn extends OpMode {
             case WALL_PUSH:
                 if (phaseTimer.seconds() >= PUSH_S || !follower.isBusy()) {
                     if (follower.isBusy()) follower.breakFollowing();
-                    Pose p = follower.getPose();     // flower bar on the red wall: X is known
+                    Pose p = follower.getPose();     // flower bar on the blue wall: X is known
                     follower.setPose(new Pose(WALL_TOUCH_X, p.getY(), p.getHeading()));
                     finish(Phase.FINISHED);
                 }
@@ -404,28 +412,28 @@ public class OneLRFlowerReturn extends OpMode {
         phase = Phase.PARKING;
     }
 
-    /** After the preload: gate closed, flywheel KEEPS running, intake collects. Strafe to
-     *  CLEAR_Y (clear of the flower), then to (FLOWER_X, FLOWER_STRAFE_Y) turning to face the
-     *  far wall (180 -> 90 deg: the front swings away from the hive). */
+    /** After the preload: gate closed, flywheel KEEPS running, intake collects. Curve off
+     *  the audience wall to (TURN_START_X, TURN_START_Y), then on to (FLOWER_X, FLOWER_STRAFE_Y)
+     *  turning to face the audience wall (0 -> -90 deg: the front swings away from the hive). */
     private void goToFlower() {
         shooter.setGateOpen(false);
         intake.setFeeding(false);
         intake.setMode(Intake.Mode.COLLECT);
         Pose now = follower.getPose();
-        double h = now.getHeading();
+        double h = Math.toRadians(START_HEADING_DEG);
         double x = now.getX(), y = now.getY();
         Pose from = new Pose(x, y, h);
         Pose turnStart = new Pose(TURN_START_X, TURN_START_Y, h);
         Pose spot = flowerPose(FLOWER_STRAFE_Y);
-        // Part 1: curve off the far wall and toward the flower side, no turning yet.
-        // Part 2: curve on to the pickup spot, turning to face the far wall. The two parts
-        // meet in the same direction, so the robot does not stop between them.
+        // Part 1: curve off the audience wall and toward the flower side, no turning yet.
+        // Part 2: curve on to the pickup spot, turning to face the audience wall. The two
+        // parts meet in the same direction, so the robot does not stop between them.
         PathChain toFlower = follower.pathBuilder()
-                .addPath(new BezierCurve(from, new Pose(x, (y + TURN_START_Y) / 2.0 - 0.5, h),
-                        new Pose(TURN_START_X + 3.0, TURN_START_Y + 1.0, h), turnStart))
+                .addPath(new BezierCurve(from, new Pose(x, (y + TURN_START_Y) / 2.0 + 0.5, h),
+                        new Pose(TURN_START_X - 3.0, TURN_START_Y - 1.0, h), turnStart))
                 .setConstantHeadingInterpolation(h)
-                .addPath(new BezierCurve(turnStart, new Pose(TURN_START_X - 6.0, TURN_START_Y - 2.0, h),
-                        new Pose(FLOWER_X, FLOWER_STRAFE_Y + 5.4, h), spot))
+                .addPath(new BezierCurve(turnStart, new Pose(TURN_START_X + 6.0, TURN_START_Y + 2.0, h),
+                        new Pose(FLOWER_X, FLOWER_STRAFE_Y - 5.4, h), spot))
                 .setLinearHeadingInterpolation(h, Math.toRadians(FLOWER_HEADING_DEG))
                 .setTimeoutConstraint(850.0)
                 .build();
@@ -435,8 +443,8 @@ public class OneLRFlowerReturn extends OpMode {
     }
 
     /** Step 4: back to the start / preload spot for the second shot (same aim as the
-     *  preload). The flower curve in reverse: first part turns back to face the red wall
-     *  while curving to (TURN_START_X, TURN_START_Y); second part, already facing the red
+     *  preload). The flower curve in reverse: first part turns back to face the blue wall
+     *  while curving to (TURN_START_X, TURN_START_Y); second part, already facing the blue
      *  wall, curves back to the start pose. The two parts meet in the same direction (no stop). */
     private void goToSecondShot() {
         shooter.setGateOpen(false);
@@ -451,11 +459,11 @@ public class OneLRFlowerReturn extends OpMode {
         Pose from = new Pose(x, y, h);
         Pose turnEnd = new Pose(TURN_START_X, TURN_START_Y, hs);
         PathChain back = follower.pathBuilder()
-                .addPath(new BezierCurve(from, new Pose(x, y + 5.4, h),
-                        new Pose(TURN_START_X - 6.0, TURN_START_Y - 2.0, h), turnEnd))
+                .addPath(new BezierCurve(from, new Pose(x, y - 5.4, h),
+                        new Pose(TURN_START_X + 6.0, TURN_START_Y + 2.0, h), turnEnd))
                 .setLinearHeadingInterpolation(h, hs)
-                .addPath(new BezierCurve(turnEnd, new Pose(TURN_START_X + 3.0, TURN_START_Y + 1.0, hs),
-                        new Pose(START_X, (START_Y + TURN_START_Y) / 2.0 - 0.5, hs), start))
+                .addPath(new BezierCurve(turnEnd, new Pose(TURN_START_X - 3.0, TURN_START_Y - 1.0, hs),
+                        new Pose(START_X, (START_Y + TURN_START_Y) / 2.0 + 0.5, hs), start))
                 .setConstantHeadingInterpolation(hs)
                 .setTimeoutConstraint(850.0)
                 .build();
@@ -464,53 +472,52 @@ public class OneLRFlowerReturn extends OpMode {
         phase = Phase.TO_SECOND_SHOT;
     }
 
-    /** In front of flower 1, facing the far wall, at robot center y. */
+    /** In front of the flower, facing the audience wall, at robot center y. */
     private static Pose flowerPose(double y) {
         return new Pose(FLOWER_X, y, Math.toRadians(FLOWER_HEADING_DEG));
     }
 
-    /** Park path from where the robot is, ending in the red wall at y PARK_Y, facing it:
-     *   - at the start / second-shot spot (near the far wall, facing the red wall): the 1LR
-     *     curve to (LANE_X, PARK_Y);
+    /** Park path from where the robot is, ending in the blue wall at y PARK_Y, facing it:
+     *   - at the start / second-shot spot (near the audience wall, facing the blue wall): the
+     *     1LB curve to (LANE_X, PARK_Y);
      *   otherwise (failsafe):
-     *   - near the far wall (y > CLEAR_Y): straight toward the audience wall to CLEAR_Y first;
-     *   - in the hive's column and not above its far-side legs: straight back up (same x,
-     *     same heading) to y = PARK_Y;
-     *   - left at that y to TURN_X (above the far-side legs, no turning yet);
-     *   - to (LANE_X, PARK_Y), turning to 180 deg on this last short leg;
-     *  then straight on into the red wall in the same drive.
-     *  Never crosses the center line (it only moves left of the robot's x). */
+     *   - near the audience wall (y < CLEAR_Y): straight off it to CLEAR_Y first;
+     *   - in the hive's column and above its audience-side legs: straight down (same x, same
+     *     heading) to y = PARK_Y;
+     *   - right at that y to TURN_X (clear of the blue hive legs, no turning yet);
+     *   - to (LANE_X, PARK_Y), turning to 0 deg on this last short leg;
+     *  then straight on into the blue wall in the same drive.
+     *  Never crosses the center line (it only moves right of the robot's x). */
     private PathChain buildPark() {
         Pose now = follower.getPose();
-        double h = now.getHeading();
+        double h = wrap(now.getHeading());
         double park = Math.toRadians(PARK_HEADING_DEG);
         double x = now.getX(), y = now.getY();
         Pose lane = new Pose(LANE_X, PARK_Y, park);
-        Pose wall = new Pose(WALL_TOUCH_X - PUSH_PAST_IN, PARK_Y, park);   // past the wall: pushes
+        Pose wall = new Pose(WALL_TOUCH_X + PUSH_PAST_IN, PARK_Y, park);   // past the wall: pushes
         com.pedropathing.paths.PathBuilder b = follower.pathBuilder();
-        boolean facingRed = Math.abs(Math.toDegrees(h) - PARK_HEADING_DEG) < 30.0
-                || Math.abs(Math.toDegrees(h) + PARK_HEADING_DEG) < 30.0;
-        if (y > CLEAR_Y + 1.0 && x > CURVE_IN_X && facingRed) {
-            // At the start / second-shot spot: the 1LR park, one curve off the far wall first,
-            // bending left to the lane.
-            b.addPath(new BezierCurve(new Pose(x, y, h), new Pose(x, CURVE_DOWN_Y, h),
+        boolean facingBlue = Math.abs(Math.toDegrees(h) - PARK_HEADING_DEG) < 30.0;
+        if (y < CLEAR_Y - 1.0 && x < CURVE_IN_X && facingBlue) {
+            // At the start / second-shot spot: the 1LB park, one curve off the audience wall
+            // first, bending right to the lane.
+            b.addPath(new BezierCurve(new Pose(x, y, h), new Pose(x, CURVE_UP_Y, h),
                             new Pose(CURVE_IN_X, PARK_Y, park), lane))
              .setLinearHeadingInterpolation(h, park);
         } else {
-            // Anywhere else (failsafe): to CLEAR_Y, left above the hive legs to TURN_X, to the
-            // lane turning to face the red wall on that last short leg.
+            // Anywhere else (failsafe): to CLEAR_Y, right past the blue hive legs to TURN_X, to
+            // the lane turning to face the blue wall on that last short leg.
             double reach = Math.max(HALF_LENGTH, HALF_WIDTH) + 2.0;   // robot half size + margin
             java.util.List<Pose> pts = new java.util.ArrayList<>();
             pts.add(new Pose(x, y, h));
-            if (y > CLEAR_Y + 1.0) {
+            if (y < CLEAR_Y - 1.0) {
                 y = CLEAR_Y;
                 pts.add(new Pose(x, y, h));
             }
-            if (x + reach > HIVE_RED_LEG_X && y - reach < HIVE_FAR_LEG_Y) {   // below the far legs
-                y = Math.max(PARK_Y, HIVE_FAR_LEG_Y + reach);
+            if (x - reach < HIVE_BLUE_LEG_X && y + reach > HIVE_NEAR_LEG_Y) {   // above the near legs
+                y = Math.min(PARK_Y, HIVE_NEAR_LEG_Y - reach);
                 pts.add(new Pose(x, y, h));
             }
-            if (x > TURN_X + 1.0) pts.add(new Pose(TURN_X, y, h));
+            if (x < TURN_X - 1.0) pts.add(new Pose(TURN_X, y, h));
             pts.add(lane);
             for (int i = 1; i < pts.size(); i++) {
                 b.addPath(new BezierLine(pts.get(i - 1), pts.get(i)));
@@ -518,10 +525,15 @@ public class OneLRFlowerReturn extends OpMode {
                 else b.setConstantHeadingInterpolation(h);
             }
         }
-        // Straight on into the red wall in the same drive (same direction: no stop).
+        // Straight on into the blue wall in the same drive (same direction: no stop).
         b.addPath(new BezierLine(lane, wall))
          .setConstantHeadingInterpolation(park);
         return b.setTimeoutConstraint(500.0).build();
+    }
+
+    /** Heading in -180..180 deg (radians), so a turn to 0 is never the long way round. */
+    private static double wrap(double rad) {
+        return Math.atan2(Math.sin(rad), Math.cos(rad));
     }
 
     private PathChain line(Pose from, Pose to) {
@@ -535,13 +547,13 @@ public class OneLRFlowerReturn extends OpMode {
     // ---- Aim (AimMath: same math and RobotConstants numbers as the TeleOp) -------------
 
     private void aimPreload() {
-        preloadAimText = aimAt(RobotConstants.Aim.RED_FAR_AIM_X, RobotConstants.Aim.RED_FAR_AIM_Y,
+        preloadAimText = aimAt(RobotConstants.Aim.BLUE_AUDIENCE_AIM_X, RobotConstants.Aim.BLUE_AUDIENCE_AIM_Y,
                 LR_PRELOAD_TRIM_DEG);
     }
 
     /** Second shot: same aim point as the preload (same spot), its own trim. */
     private void aimSecond() {
-        secondAimText = aimAt(RobotConstants.Aim.RED_FAR_AIM_X, RobotConstants.Aim.RED_FAR_AIM_Y,
+        secondAimText = aimAt(RobotConstants.Aim.BLUE_AUDIENCE_AIM_X, RobotConstants.Aim.BLUE_AUDIENCE_AIM_Y,
                 LR_SECOND_TRIM_DEG);
     }
 
@@ -599,7 +611,7 @@ public class OneLRFlowerReturn extends OpMode {
 
     @Override
     public void stop() {
-        savePose();                          // final pose for the red TeleOp
+        savePose();                          // final pose for the TeleOp
         if (shooter != null) shooter.stop();
         if (intake != null) intake.stop();
         if (turret != null) turret.stop();

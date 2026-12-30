@@ -28,6 +28,37 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
  * Removed: the old crossing curve, the unused DRIVE_POWER 0.90 and PRELOAD_TEST_EXTRA_SECONDS.
  * The history below uses the old names in places.
  *
+ * =====================================================================================
+ *  2HB FLOWER  (blue, 2026-12-28)          Driver Station: "BH - 2S + Flower" (was "2HB Flower")
+ *  A copy of 2HB (same code, positions and settings) that picks up from the BLUE FLOWER after
+ *  the audience shot, before parking. The flower steps are the ones tested in 2HR Flower,
+ *  placed for blue: the flower is on the BLUE wall, center 48 in from the FAR wall (y 96);
+ *  the robot keeps facing the blue wall (0 deg) the whole time.
+ *
+ *  After the 2HB audience shot at (116, 14):
+ *  6. FLOWER (ON): gate closes, flywheel KEEPS running, intake collects; STRAFE straight to
+ *     (FLOWER_STRAFE_X, FLOWER_Y) = (112.6, 93), 12 in short of the flower base
+ *     (3 in right of the flower center, 12/29).
+ *  7. FLOWER BAR DOWN (ON): flower bar to ENGAGED, wait FLOWER_BAR_DOWN_S.
+ *     7b. SLOW DRIVE-IN (ON): forward at FLOWER_POWER to FLOWER_STOP_X (129.6) (FLOWER_MAX_S
+ *     at most).
+ *  8. HOLD (ON): robot still, intake running, FLOWER_HOLD_S.
+ *     8b. BACK OUT (ON): with the bar still DOWN back to FLOWER_STRAFE_X at
+ *     FLOWER_BACKOUT_POWER, then flower bar UP.
+ *  9. BACK TO THE FIRST SHOT SPOT + SHOOT (OFF): to the lane, then to the start / preload spot,
+ *     aim at the blue far point (+ preload trim); Limelight blue far pipeline (tags 42-45);
+ *     shoots only if a hive tag is seen within RETURN_TAG_WAIT_S.
+ *  10. PARK (ON): the 2HB park (lane x 116, y 47.6, wall push).
+ *  Steps that can be switched have a "TO TURN ON" / "TO TURN OFF" note: swap which lines are
+ *  commented out there.
+ *  FAILSAFE: at PARK_DEADLINE_S (25 s) it parks from wherever it is, also from the
+ *  flower. Garden times as red (sweep 2 s + hold 1 s, AutoConstants).
+ *  FLOWER_BASE_DEPTH_IN (6) is a guess from a photo; drive-in gap: BLUE_FLOWER_GAP_IN (AutoConstants).
+ * =====================================================================================
+ *
+ *  Below: the 2HB header.
+ */
+/*
  * 2HB (2026-12-28): a copy of 1HB (preload, garden sweep, same timings and settings), but
  * instead of parking it drives straight down to the AUDIENCE side and SHOOTS the garden
  * balls into the blue audience hive.
@@ -103,8 +134,8 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
  * 2026-12-28 preload trim: + RobotConstants.Auto.PRELOAD_TRIM_DEG (+10.5, to the left) on top
  * of the aim. Found in the blue AutoAim TeleOp at the 1HB start pose: trim +10.5 went in.
  */
-@Autonomous(name = "2HB", group = "Pedro Pathing")
-public class TwoHB extends OpMode {
+@Autonomous(name = "BH - 2S + Flower", group = "Pedro Pathing")   // 12/30: was "2HB Flower"
+public class BH2SFlower extends OpMode {
     // ---- Shared values come from config/AutoConstants (robot size, preload, intake powers,
     //      garden, drive / push, second shot, flower). Change them THERE. ----
 
@@ -130,6 +161,15 @@ public class TwoHB extends OpMode {
      *  left (in reach) and 53.6 in away. */
     private static final double AUDIENCE_SHOT_Y = 14.0;
 
+    // ---- Flower (on the BLUE wall, center 48 in from the far wall) ----
+    /** Robot line at the flower. Flower center is 96 (144 - 48); 12/29: 3 in to the robot's
+     *  right (toward the audience wall) -> 93. */
+    private static final double FLOWER_Y = 93.0;
+    /** Robot center x at the end of the drive-in: 144 - (6 - 5 + 4.5 + 8.9) = 129.6. */
+    private static final double FLOWER_STOP_X = 144.0 - flowerCenterFromWall(BLUE_FLOWER_GAP_IN);
+    /** Robot center x at the strafe spot (12 in short): 144 - (6 + 12 + 4.5 + 8.9) = 112.6. */
+    private static final double FLOWER_STRAFE_X = 144.0 - flowerCenterFromWall(FLOWER_STRAFE_GAP_IN);
+
     private final ElapsedTime autoTimer = new ElapsedTime();
     private final ElapsedTime phaseTimer = new ElapsedTime();
     private Follower follower;
@@ -146,6 +186,8 @@ public class TwoHB extends OpMode {
     private String shotText = "not yet";
     private int mostTags = 0;            // most tags seen at once
     private String hiveAimText = "not yet";
+    private String flowerText = "not yet", returnText = "OFF (step 9)";
+    private int tagPipeline = TagCamera.pipelineFor(true, false);   // blue audience (2) until step 9
 
     @Override
     public void init() {
@@ -173,7 +215,7 @@ public class TwoHB extends OpMode {
     @Override
     public void init_loop() {
         follower.update();
-        telemetry.addData("2HB pose", follower.getPose());
+        telemetry.addData("2HBF pose", follower.getPose());
         hw.addTelemetry(telemetry);     // lists any missing devices
         telemetry.update();
     }
@@ -212,11 +254,13 @@ public class TwoHB extends OpMode {
         intake.update();
         turret.update();
 
-        telemetry.addData("2HB", phase);
+        telemetry.addData("2HBF", "%s  (%.1f s)", phase, autoTimer.seconds());
         telemetry.addData("Pose", follower.getPose());
         telemetry.addData("Preload aim", aimText);
         telemetry.addData("Audience shot", shotText);
         telemetry.addData("Hive aim", hiveAimText);
+        telemetry.addData("Flower", flowerText);
+        telemetry.addData("Back shot", returnText);
         telemetry.addData("Hive tags", tagSummary());
         tagCam.addTelemetry(telemetry);
         telemetry.addData("Shooter RPM", "top %.0f / bottom %.0f  (target %.0f)",
@@ -287,8 +331,96 @@ public class TwoHB extends OpMode {
             case AUDIENCE_FEED:
                 aimAtAudienceHive();
                 if (phaseTimer.seconds() >= FEED_S) {
+                    goToFlower();                            // 2HB Flower: flower before the park
+                }
+                break;
+            case FLOWER_DRIVE:
+                if (!follower.isBusy()) {
+                    // At the strafe spot: lower the flower bar, then wait for it.
+                    intake.setFlowerEngaged(true);      // bar DOWN (comment out to keep it up)
+                    flowerText = String.format("lowering the bar at %.1f s", autoTimer.seconds());
+                    phaseTimer.reset();
+                    phase = Phase.FLOWER_BAR;
+                }
+                break;
+            case FLOWER_BAR:
+                if (phaseTimer.seconds() >= FLOWER_BAR_DOWN_S) {
+                    // ---- Step 7b: SLOW DRIVE-IN to (FLOWER_STOP_X, FLOWER_Y) (ON) ----
+                    // TO TURN OFF: comment out the next 6 lines and uncomment the 2 under them.
+                    Pose now = follower.getPose();
+                    follower.followPath(line(now, pose0(FLOWER_STOP_X, FLOWER_Y)), FLOWER_POWER, true);
+                    flowerText = String.format("driving in at %.1f s (stop x %.1f)",
+                            autoTimer.seconds(), FLOWER_STOP_X);
+                    phaseTimer.reset();
+                    phase = Phase.FLOWER_IN;
+                    // flowerText = String.format("bar down at %.1f s (drive-in OFF)", autoTimer.seconds());
+                    // goParkNow();
+                }
+                break;
+            case FLOWER_IN:
+                if (!follower.isBusy() || phaseTimer.seconds() >= FLOWER_MAX_S) {
+                    if (follower.isBusy()) follower.breakFollowing();   // stopped short (base?)
+                    flowerText = String.format("at the flower at %.1f s", autoTimer.seconds());
+
+                    // ---- Step 8: HOLD with the intake running (ON) ----
+                    // TO TURN OFF: comment out the next 3 lines and uncomment goParkNow() under them.
+                    flowerText = String.format("picking up at %.1f s", autoTimer.seconds());
+                    phaseTimer.reset();
+                    phase = Phase.FLOWER_HOLD;
+                    // goParkNow();
+                }
+                break;
+            case FLOWER_HOLD:
+                if (phaseTimer.seconds() >= FLOWER_HOLD_S) {
+                    // Step 8b: back out to the strafe spot with the bar still DOWN.
+                    Pose now = follower.getPose();
+                    follower.followPath(line(now, pose0(FLOWER_STRAFE_X, FLOWER_Y)), FLOWER_BACKOUT_POWER, true);
+                    flowerText = String.format("backing out at %.1f s", autoTimer.seconds());
+                    phaseTimer.reset();
+                    phase = Phase.FLOWER_BACKOUT;
+                }
+                break;
+            case FLOWER_BACKOUT:
+                if (!follower.isBusy() || phaseTimer.seconds() >= FLOWER_MAX_S) {
+                    if (follower.isBusy()) follower.breakFollowing();
+                    intake.setFlowerEngaged(false);                 // clear of the flower: bar UP
+                    flowerText = String.format("done at %.1f s", autoTimer.seconds());
+
+                    // ---- Step 9: BACK TO THE FIRST SHOT SPOT, shoot if the hive is up (OFF) ----
+                    // TO TURN ON: uncomment the next line and comment out goParkNow() under it.
+                    // goToFirstShotSpot();
                     goParkNow();
                 }
+                break;
+            case RETURN_DRIVE:
+                aimPreload();
+                if (!follower.isBusy()) {
+                    returnText = String.format("at the spot at %.1f s, looking for hive tags 42-45",
+                            autoTimer.seconds());
+                    phaseTimer.reset();
+                    phase = Phase.RETURN_SPINUP;
+                }
+                break;
+            case RETURN_SPINUP:
+                aimPreload();
+                if (!tagsRecent()) {
+                    if (phaseTimer.seconds() >= RETURN_TAG_WAIT_S) {
+                        returnText = String.format("SKIPPED: hive not seen in %.1f s", RETURN_TAG_WAIT_S);
+                        goParkNow();
+                    }
+                } else if ((shooter.isAtSpeed() && !turret.isMoving())
+                        || phaseTimer.seconds() >= READY_MAX_S) {
+                    returnText = String.format("SHOOTING at %.1f s (tags %s)", autoTimer.seconds(), tagCam.getIds());
+                    shooter.setGateOpen(true);
+                    intake.setMode(Intake.Mode.COLLECT);
+                    intake.setFeeding(true);
+                    phaseTimer.reset();
+                    phase = Phase.RETURN_FEED;
+                }
+                break;
+            case RETURN_FEED:
+                aimPreload();
+                if (phaseTimer.seconds() >= FEED_S) goParkNow();
                 break;
             case PARKING:
                 if (!follower.isBusy()) {
@@ -353,13 +485,77 @@ public class TwoHB extends OpMode {
         } else if (phase == Phase.AUDIENCE_FEED && phaseTimer.seconds() < FEED_S) {
             shotText += String.format("  (cut short at %.1f s by the failsafe)", autoTimer.seconds());
         }
+        if (phase.ordinal() <= Phase.AUDIENCE_FEED.ordinal()) {
+            flowerText = "SKIPPED (failsafe park)";
+        } else if (phase == Phase.FLOWER_DRIVE || phase == Phase.FLOWER_BAR || phase == Phase.FLOWER_IN
+                || phase == Phase.FLOWER_BACKOUT
+                || (phase == Phase.FLOWER_HOLD && phaseTimer.seconds() < FLOWER_HOLD_S)) {
+            flowerText += String.format("  (cut short at %.1f s by the failsafe)", autoTimer.seconds());
+        } else if (phase == Phase.RETURN_DRIVE || phase == Phase.RETURN_SPINUP
+                || (phase == Phase.RETURN_FEED && phaseTimer.seconds() < FEED_S)) {
+            returnText += String.format("  (cut short at %.1f s by the failsafe)", autoTimer.seconds());
+        }
         if (follower.isBusy()) follower.breakFollowing();
         shooter.setGateOpen(false);
         shooter.setFlywheelOn(false);
         intake.setFeeding(false);
         intake.setMode(Intake.Mode.OFF);
+        intake.setFlowerEngaged(false);      // flower bar UP: it is what touches the wall
+
+        // ---- Step 10: PARK as 2HB (ON) ----
+        // TO TURN OFF (robot just stops where it is): comment out the next 2 lines and
+        // uncomment finish(...) under them.
         follower.followPath(buildToPark(), DRIVE_POWER, true);
         phase = Phase.PARKING;
+        // finish(Phase.FINISHED);
+    }
+
+    /** Step 6, after the audience shot: gate closed, flywheel KEEPS running, keep collecting,
+     *  strafe straight to (FLOWER_STRAFE_X, FLOWER_Y). */
+    private void goToFlower() {
+        shooter.setGateOpen(false);
+        intake.setFeeding(false);
+        intake.setMode(Intake.Mode.COLLECT);
+        follower.followPath(line(follower.getPose(), pose0(FLOWER_STRAFE_X, FLOWER_Y)), DRIVE_POWER, true);
+        flowerText = String.format("strafing at %.1f s", autoTimer.seconds());
+        phase = Phase.FLOWER_DRIVE;
+    }
+
+    /** Step 9 (OFF until called): over to the lane, then to the start / preload spot, still
+     *  facing the blue wall. Flywheel is still running; Limelight to the blue far pipeline. */
+    private void goToFirstShotSpot() {
+        intake.setFlowerEngaged(false);
+        intake.setFeeding(false);
+        intake.setMode(Intake.Mode.COLLECT);
+        tagPipeline = TagCamera.pipelineFor(true, true);     // blue far (3), tags 42-45
+        Pose now = follower.getPose();
+        Pose from = pose0(now.getX(), now.getY());
+        Pose laneHere = pose0(PARK_LANE_X, now.getY());
+        PathChain back = Math.abs(now.getX() - PARK_LANE_X) < 1.0
+                ? line(from, start)
+                : follower.pathBuilder()
+                        .addPath(new BezierLine(from, laneHere))
+                        .setConstantHeadingInterpolation(0.0)
+                        .addPath(new BezierLine(laneHere, start))
+                        .setConstantHeadingInterpolation(0.0)
+                        .setTimeoutConstraint(850.0)
+                        .build();
+        follower.followPath(back, DRIVE_POWER, true);
+        returnText = String.format("driving back at %.1f s", autoTimer.seconds());
+        phase = Phase.RETURN_DRIVE;
+    }
+
+    private static Pose pose0(double x, double y) {
+        return new Pose(x, y, Math.toRadians(0.0));
+    }
+
+    /** Straight line from where the robot is to 'to', facing the blue wall. */
+    private PathChain line(Pose from, Pose to) {
+        return follower.pathBuilder()
+                .addPath(new BezierLine(pose0(from.getX(), from.getY()), to))
+                .setConstantHeadingInterpolation(0.0)
+                .setTimeoutConstraint(500.0)
+                .build();
     }
 
     /** true if a blue audience hive tag was seen in the last TAG_RECENT_S. */
@@ -417,7 +613,7 @@ public class TwoHB extends OpMode {
 
     /** Read the Limelight (blue audience pipeline) and remember when the tags were first seen. */
     private void updateTags() {
-        tagCam.setPipeline(TagCamera.pipelineFor(true, false));
+        tagCam.setPipeline(tagPipeline);     // audience (2) until step 9 switches to far (3)
         tagCam.update();
         if (tagCam.hasTags()) {
             if (firstSeenAt < 0 && phase != Phase.READY) firstSeenAt = autoTimer.seconds();
@@ -456,7 +652,7 @@ public class TwoHB extends OpMode {
     private void savePose() {
         if (follower == null) return;
         Pose p = follower.getPose();
-        if (p != null) PoseStorage.save(p.getX(), p.getY(), Math.toDegrees(p.getHeading()), "2HB");
+        if (p != null) PoseStorage.save(p.getX(), p.getY(), Math.toDegrees(p.getHeading()), "2HBF");
     }
 
     @Override
@@ -470,6 +666,8 @@ public class TwoHB extends OpMode {
 
     private enum Phase {
         READY, SPINUP, PRELOAD_FEED, SWEEPING, GARDEN_HOLD, CROSSING, AUDIENCE_SPINUP, AUDIENCE_FEED,
+        FLOWER_DRIVE, FLOWER_BAR, FLOWER_IN, FLOWER_HOLD, FLOWER_BACKOUT,
+        RETURN_DRIVE, RETURN_SPINUP, RETURN_FEED,
         PARKING, WALL_PUSH, FINISHED, TIMED_OUT
     }
 }
