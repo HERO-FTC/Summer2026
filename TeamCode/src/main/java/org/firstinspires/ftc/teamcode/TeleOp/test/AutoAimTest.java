@@ -28,7 +28,7 @@ import java.util.Locale;
  *  AutoAimTest  (v3 test, 2026-12-26)     Driver Station: "V3 AutoAim Test (red)"
  *  BLUE (2026-12-27): AutoAimTestBlue ("V3 AutoAim Test (blue)") is this same OpMode with
  *  isBlue() = true: blue aim points (RobotConstants.Aim BLUE_*_AIM_X/Y, the red points
- *  mirrored across x = 72), blue reset spot (RobotConstants.Pinpoint BLUE_RESET_*), blue
+ *  mirrored across x = 72), blue reset corners (RobotConstants.Pinpoint RESET_BLUE_X ...), blue
  *  shot log (BLUE_SHOT_LOG_FILE). Everything about the robot itself (turret correction,
  *  pivot, reach, speed table, flywheel, hood, alerts) is shared and not mirrored.
  *  TABLE mode on blue: the red table looked up at the mirrored pose, angle mirrored.
@@ -51,7 +51,9 @@ import java.util.Locale;
  *   - The pose must be right. Start pose (2026-12-28): the last auto's pose if it ran in the
  *     last 5 min; otherwise this alliance's AUTO START spot (RobotConstants.Pinpoint
  *     *_AUTO_START_*), so the robot can be placed where the auto starts. Gamepad 1 Back
- *     (INIT or driving) = the RESET corner instead.
+ *     (INIT or driving) = reset in this alliance's corner on the half the robot is in
+ *     (12/30: back on the alliance wall, side on the audience / far wall, facing the
+ *     center line; RobotConstants.Pinpoint RESET_*).
  *
  *  AUTO-SPEED (on from PLAY, 2026-12-26): flywheel speed from the distance to the aim
  *  point (RobotConstants.Aim AUTO_SPEED_DIST_IN / AUTO_SPEED_PERCENT), plus the driver's
@@ -181,9 +183,9 @@ public class AutoAimTest extends LinearOpMode {
             telemetry.addData("Pose from", poseFrom);
             telemetry.addLine(blue
                     ? "Start = 1HB spot (facing blue wall, left side on far wall, back on 48 in seam). "
-                      + "GP1 Back = BLUE reset corner (back to audience wall, RIGHT side to blue wall)"
+                      + "GP1 Back = BLUE corner on this half (back on blue wall, side on audience/far wall, facing center)"
                     : "Start = 1HR spot (facing red wall, left side on audience wall, back on 48 in seam). "
-                      + "GP1 Back = RED reset corner (back to audience wall, LEFT side to red wall)");
+                      + "GP1 Back = RED corner on this half (back on red wall, side on audience/far wall, facing center)");
             telemetry.addLine("GP2: B auto-aim on/off, right stick trim, Back trim 0");
             telemetry.addLine("GP1 B: aim mode POINT / TABLE (starts POINT)");
             telemetry.addLine("GP1 X: auto-speed on/off (starts ON), RB/LB offset");
@@ -485,17 +487,10 @@ public class AutoAimTest extends LinearOpMode {
         return "1HR AUTO START spot (no recent auto; GP1 Back = reset corner)";
     }
 
+    /** Gamepad 1 Back (12/30): this alliance's corner on the half the robot is in
+     *  (audience or far), back on the alliance wall, facing the center line. */
     private String resetPose(Pinpoint pinpoint) {
-        if (blue) {
-            pinpoint.setPose(RobotConstants.Pinpoint.BLUE_RESET_X,
-                    RobotConstants.Pinpoint.BLUE_RESET_Y,
-                    RobotConstants.Pinpoint.BLUE_RESET_HEADING_DEG);
-            return "BLUE RESET spot (gamepad 1 Back)";
-        }
-        pinpoint.setPose(RobotConstants.Pinpoint.RESET_X,
-                RobotConstants.Pinpoint.RESET_Y,
-                RobotConstants.Pinpoint.RESET_HEADING_DEG);
-        return "RESET spot (gamepad 1 Back)";
+        return pinpoint.resetToCorner(blue);
     }
 
     /** Turns a held button into a single "pressed" event. */

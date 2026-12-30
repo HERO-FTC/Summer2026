@@ -93,6 +93,23 @@ public class Pinpoint {
     }
 
     /**
+     * Gamepad 1 Back (2026-12-30): the robot is pushed into a field corner (back on its
+     * alliance wall, side on the audience or far wall, facing the center line); set the pose
+     * to the corner on the half of the field the current pose is in.
+     * @param blue  true / false = that alliance's two corners; null = any of the four
+     *              (red or blue picked by the current x, for the competition TeleOp).
+     * @return text for telemetry ("Pose from").
+     */
+    public String resetToCorner(Boolean blue) {
+        boolean b = blue != null ? blue : x >= RobotConstants.Pinpoint.RESET_HALF_X;
+        boolean far = y >= RobotConstants.Pinpoint.RESET_HALF_Y;
+        setPose(b ? RobotConstants.Pinpoint.RESET_BLUE_X : RobotConstants.Pinpoint.RESET_RED_X,
+                far ? RobotConstants.Pinpoint.RESET_FAR_Y : RobotConstants.Pinpoint.RESET_AUDIENCE_Y,
+                b ? RobotConstants.Pinpoint.RESET_BLUE_HEADING_DEG : RobotConstants.Pinpoint.RESET_RED_HEADING_DEG);
+        return String.format("%s %s corner (gamepad 1 Back)", b ? "BLUE" : "RED", far ? "FAR" : "AUDIENCE");
+    }
+
+    /**
      * Call once per loop. Returns true if the pose is fresh and trustworthy.
      * If false, the getters return the LAST good reading.
      */

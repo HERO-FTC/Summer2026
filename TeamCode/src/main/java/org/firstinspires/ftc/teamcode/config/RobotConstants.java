@@ -299,6 +299,28 @@ public final class RobotConstants {
         public static final double BLUE_RESET_HEADING_DEG = 90.0;
 
         /**
+         * RESET CORNERS (2026-12-30; gamepad 1 Back / Share in the AutoAim TeleOps and the
+         * competition TeleOp, in INIT or during TeleOp; the old single RESET / BLUE_RESET spot
+         * above is now only used by test/LookupAim). The robot is pushed into a field corner
+         * and the pose jumps there. In every corner the robot's BACK is flat on its alliance
+         * wall (red x = 0 / blue x = 144), one SIDE flat on the audience (y = 0) or far
+         * (y = 144) wall, and the FRONT faces into the field, toward the center line: red
+         * heading 0, blue heading 180.
+         * Which corner: the one on the half of the field the current pose is in (y below /
+         * above RESET_HALF_Y); the AutoAim TeleOps use their alliance's two corners, the
+         * competition TeleOp (no alliance) also picks red / blue by x (RESET_HALF_X).
+         * X / Y are the ROBOT CENTER: robot 17.8 in front-to-back, 16.4 in side-to-side.
+         */
+        public static final double RESET_RED_X = 17.8 / 2.0;               // 8.9
+        public static final double RESET_BLUE_X = 144.0 - 17.8 / 2.0;      // 135.1
+        public static final double RESET_AUDIENCE_Y = 16.4 / 2.0;          // 8.2
+        public static final double RESET_FAR_Y = 144.0 - 16.4 / 2.0;       // 135.8
+        public static final double RESET_RED_HEADING_DEG = 0.0;            // facing the center line
+        public static final double RESET_BLUE_HEADING_DEG = 180.0;         // facing the center line
+        public static final double RESET_HALF_Y = 72.0;                    // audience / far corner
+        public static final double RESET_HALF_X = 72.0;                    // red / blue (competition TeleOp)
+
+        /**
          * TELEOP DEFAULT START (2026-12-28, AutoAim TeleOps): with no recent auto pose, the
          * TeleOp starts at its alliance's AUTO START spot, so drivers can place the robot
          * where the auto starts and just drive. Gamepad 1 Back still jumps to the RESET corner.

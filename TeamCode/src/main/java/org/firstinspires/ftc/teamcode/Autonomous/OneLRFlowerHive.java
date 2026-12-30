@@ -26,9 +26,8 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
  *  1LR FLOWER HIVE  (red, FAR side, 2026-12-29) Driver Station: "1LR Flower Hive"
  *  (12/29: renamed from OneLRFlower / "1LR Flower": preload, flower 1, then under the hive.)
  *  1LR + pickup from flower 1 after the preload: same start, same preload, same park.
- *  TESTING 12/29: everything up to and including the hive shot is ON; the PARK is OFF;
- *  the hive shot keeps shooting and aiming until the 30 s end (turret test)
- *  (search "TESTING 12/29"). Flower pickup still being tuned: robot stops a few degrees
+ *  12/30: PARK ON again; the hive shot feeds FEED_S and then parks (turret test OFF);
+ *  the failsafe (25 s) also stops the hive shot. Flower pickup still being tuned: robot stops a few degrees
  *  turned and left of the flower; to fix later.
  *  If the preload is skipped (no hive tag by LR_TAG_WAIT_DEADLINE_S), the flower is skipped
  *  too and it parks, as 1LR.
@@ -65,10 +64,10 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
  *     Flower settings are shared with the other flower autos (AutoConstants).
  *  4. UNDER THE HIVE + SECOND SHOT (12/29): flywheel at LR_HIVE_SPEED_PERCENT, hood to
  *     LR_HIVE_SHOT_HOOD, intake collecting, facing the far wall (90 deg) at first:
- *     (12/29: one smooth curve, no corner) over to x = HIVE_PATH_X (50.5; was 58.5, halfway between the
+ *     (12/29: one smooth curve, no corner) over to x = HIVE_PATH_X (49.5; was 58.5, halfway between the
  *     red hive leg x 45 and the CENTER LINE x 72; the robot never crosses x 72) by about
  *     y 100, above the far hive leg, then straight toward the audience under the
- *     hive to the AUDIENCE wall: tile row 1, (HIVE_PATH_X, HIVE_SHOT_Y) = (50.5, 9.9),
+ *     hive to the AUDIENCE wall: tile row 1, (HIVE_PATH_X, HIVE_SHOT_Y) = (49.5, 9.9),
  *     still facing the far wall (90): NO turn (12/29: turning to 180 hit the hive legs and
  *     crossed the center line). Turret aims at the RED
  *     AUDIENCE aim point (+ LR_HIVE_TRIM_DEG), Limelight pipeline 1 (tags 34-37). Shoots as
@@ -76,9 +75,11 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
  *     READY_MAX_S): gate open, feed FEED_S. No tag by LR_HIVE_TAG_WAIT_DEADLINE_S: skips it.
  *     The shot is about 45 in from the turret (like the preload); speed / hood / trim are
  *     start guesses (12/29), tune on the field.
- *  5. PARK (12/29: back UNDER the hive): from the hive shot spot straight back up the hive
- *     path (x 58.5, still facing the far wall) to y = PARK_Y, left above the far-side legs to
- *     x = TURN_X, then to (LANE_X, PARK_Y) turning to face the red wall.
+ *  5. PARK (12/30: AROUND the hive; back up under it hit a leg): from the hive shot spot a
+ *     curve along the audience wall over to x = AROUND_X (33, left of the red hive legs),
+ *     straight up the red side (still facing the far wall) to y = PARK_Y, then to
+ *     (LANE_X, PARK_Y) turning to face the red wall. (Failsafe from under the hive: still
+ *     back up under it to PARK_Y, left to TURN_X, then to the lane.)
  *     From the start area: strafe toward the audience wall (still facing the red wall) to
  *     y = CLEAR_Y, clear
  *     of the flower; then over to (LANE_X, PARK_Y); then forward into the
@@ -142,20 +143,21 @@ public class OneLRFlowerHive extends OpMode {
     /** Hive legs along y: GUESSES (not measured). Used to route the park: it goes back up
      *  under the hive until the robot is clear above HIVE_FAR_LEG_Y. */
     private static final double HIVE_NEAR_LEG_Y = 48.0, HIVE_FAR_LEG_Y = 96.0;
-    /** Path under the hive (12/29: 58.5 -> 55.5 -> 51.5 -> 50.5; at 51.5 it still crossed the
-     *  center line slightly at the start of the curve). ON PAPER robot x 42.3 - 58.7 overlaps
+    /** Path under the hive (12/29: 58.5 -> 55.5 -> 51.5 -> 50.5; 12/30: 49.5; at 51.5 it still crossed the
+     *  center line slightly at the start of the curve). ON PAPER robot x 41.3 - 57.7 overlaps
      *  the red hive legs (x 45); on the
      *  field the robot runs about 8+ in right of its Pose, so it clears them. If the heading /
      *  Pinpoint tracking gets fixed, move this back to about 55.5 or the robot will hit a leg. */
-    private static final double HIVE_PATH_X = 50.5;
+    private static final double HIVE_PATH_X = 49.5;   // 12/30: 50.5 -> 49.5 (1 in further from the center line; no turn any more)
     /** Second shot spot (12/29: tile row 1, at the audience wall; no turn, still facing the
      *  far wall 90 deg): x HIVE_PATH_X, back of the robot 1 in from the audience wall.
      *  (Was (61.1, 34.6) facing 180: the turn hit the hive legs / crossed the center line.) */
     private static final double HIVE_SHOT_Y = HALF_LENGTH + 1.0;   // 9.9
     private static final int    RED_AUDIENCE_PIPELINE = 1;     // Limelight pipeline, tags 34-37
     /** Second shot aim trim, + = left. 12/29 row-1 spot: START GUESS 0 (the +20 was for the
-     *  old spot facing 180). Tune on the field. */
-    private static final double LR_HIVE_TRIM_DEG = 0.0;
+     *  old spot facing 180). 12/30: 0 shot right of the hive -> +6 (about 5.5 in left at the
+     *  53 in shot). Tune on the field. */
+    private static final double LR_HIVE_TRIM_DEG = 6.0;   // 12/30: 0 -> +6 (was shooting right)
     /** Flywheel speed for the second shot. 12/29 row-1 spot: about 45 in from the turret, like
      *  the preload, so START GUESS = the preload's 50% (44% was for the old 27 in spot). */
     private static final int    LR_HIVE_SPEED_PERCENT = 48;   // 12/29: 50 -> 45 -> 48
@@ -175,6 +177,11 @@ public class OneLRFlowerHive extends OpMode {
      *  base from 138). */
     private static final double CLEAR_Y = 120.0;
     private static final double LANE_X = 26.0;      // where the turn ends, as the red lane
+    /** 12/30: park from the hive shot spot goes AROUND the hive (the drive back up under it hit
+     *  a leg): along the audience wall to this x, then up the red side, left of the hive legs.
+     *  Robot (facing the far wall) x 24.8 - 41.2: 3.8 in from the red hive legs (x 45) and
+     *  3.1 in from a 2HR partner parked on the red wall at y 91.4 (its back at x 21.7). */
+    private static final double AROUND_X = 33.0;
     private static final double PARK_Y = 91.4 + 30.0;   // 121.4: 2HR park y + 30 in (12/29: +17 -> +20 -> +25 -> +30, further right)
     private static final double PARK_HEADING_DEG = 180.0;   // facing the red wall
     /** Robot center x with the flower bar touching the red wall (as the HR autos). */
@@ -260,7 +267,7 @@ public class OneLRFlowerHive extends OpMode {
                 // ---- PARK 3 s BEFORE THE END (12/29: OFF, to be added later) ----
                 // If the hive shot is still going 3 s before the auto ends (AUTO_LIMIT_S - 3 = 27 s),
                 // stop shooting and park. TO TURN ON: uncomment the next 5 lines, turn the park ON
-                // in goParkNow(), and turn OFF the two hive-shot TESTING switches.
+                // (12/30: the park and the hive shot are already back to normal.)
                 // NOTE: from the row-1 spot the park drive is long (back up under the hive), so
                 // check that it fits in 3 s before relying on it.
                 // if (autoTimer.seconds() >= AUTO_LIMIT_S - 3.0
@@ -268,9 +275,8 @@ public class OneLRFlowerHive extends OpMode {
                 //     hiveShotText += String.format("  (stopped at %.1f s to park)", autoTimer.seconds());
                 //     goParkNow();
                 // }
-                // TESTING 12/29 (turret test): the failsafe does not stop the hive shot (HIVE_FEED).
-                // TO TURN OFF: remove "&& phase != Phase.HIVE_FEED" below.
-                if (autoTimer.seconds() >= PARK_DEADLINE_S && !isParkingOrDone() && phase != Phase.HIVE_FEED) {
+                // 12/30: the turret-test exemption is OFF: the failsafe also stops the hive shot.
+                if (autoTimer.seconds() >= PARK_DEADLINE_S && !isParkingOrDone()) {
                     goParkNow();                        // FAILSAFE
                 } else {
                     advancePhase();
@@ -406,13 +412,11 @@ public class OneLRFlowerHive extends OpMode {
                 break;
             case HIVE_FEED:
                 aimHive();
-                // ---- TESTING 12/29 (turret test): keeps shooting (gate open, feeding, turret
-                //      aiming) until the 30 s auto end instead of stopping after FEED_S. ----
-                // TO TURN OFF: uncomment the next 4 lines.
-                // if (phaseTimer.seconds() >= FEED_S) {
-                //     hiveShotText += String.format("  done at %.1f s", autoTimer.seconds());
-                //     goParkNow();
-                // }
+                // 12/30: turret test OFF: feed FEED_S, then park.
+                if (phaseTimer.seconds() >= FEED_S) {
+                    hiveShotText += String.format("  done at %.1f s", autoTimer.seconds());
+                    goParkNow();
+                }
                 break;
             case PARKING:
                 if (!follower.isBusy()) {
@@ -469,12 +473,9 @@ public class OneLRFlowerHive extends OpMode {
         intake.setFlowerEngaged(false);      // flower bar UP: it is what touches the wall
         shooter.resetHood();                 // hood back down
 
-        // ---- TESTING 12/29: PARK is OFF (the robot just stops where it is, also on the
-        //      failsafe and when a shot is skipped). ----
-        // TO TURN ON: uncomment the next 2 lines and comment out finish(...) under them.
-        // follower.followPath(buildPark(), DRIVE_POWER, true);
-        // phase = Phase.PARKING;
-        finish(Phase.FINISHED);
+        // 12/30: PARK is ON (was OFF for testing).
+        follower.followPath(buildPark(), DRIVE_POWER, true);
+        phase = Phase.PARKING;
     }
 
     /** After the preload: gate closed, flywheel KEEPS running, intake collects. Strafe to
@@ -545,6 +546,8 @@ public class OneLRFlowerHive extends OpMode {
     }
 
     /** Park path from where the robot is, ending at (LANE_X, PARK_Y) facing the red wall:
+     *   - (12/30) on the audience side below the hive (the hive shot spot): AROUND the hive,
+     *     along the audience wall to AROUND_X, up the red side, then to the lane;
      *   - near the far wall (y > CLEAR_Y): straight toward the audience wall to CLEAR_Y first;
      *   - in the hive's column and not above its far-side legs (e.g. the hive shot spot):
      *     straight back UNDER the hive (same x, same heading) up to y = PARK_Y;
@@ -556,6 +559,25 @@ public class OneLRFlowerHive extends OpMode {
         double h = now.getHeading();
         double x = now.getX(), y = now.getY();
         double reach = Math.max(HALF_LENGTH, HALF_WIDTH) + 2.0;   // robot half size + margin
+        double park = Math.toRadians(PARK_HEADING_DEG);
+        if (y < HIVE_NEAR_LEG_Y && x > AROUND_X + 1.0) {
+            // 12/30: AUDIENCE side (the hive shot spot): go AROUND the hive, never between the
+            // legs and the center line. Curve along the audience wall over to AROUND_X (no
+            // corner stop), straight up the red side to PARK_Y, then to the lane turning to
+            // face the red wall.
+            Pose from = new Pose(x, y, h);
+            Pose up = new Pose(AROUND_X, y + 20.0, h);
+            Pose top = new Pose(AROUND_X, PARK_Y, h);
+            return follower.pathBuilder()
+                    .addPath(new BezierCurve(from, new Pose(AROUND_X, y, h), up))
+                    .setConstantHeadingInterpolation(h)
+                    .addPath(new BezierLine(up, top))
+                    .setConstantHeadingInterpolation(h)
+                    .addPath(new BezierLine(top, new Pose(LANE_X, PARK_Y, park)))
+                    .setLinearHeadingInterpolation(h, park)
+                    .setTimeoutConstraint(850.0)
+                    .build();
+        }
         java.util.List<Pose> pts = new java.util.ArrayList<>();
         pts.add(new Pose(x, y, h));
         if (y > CLEAR_Y + 1.0) {

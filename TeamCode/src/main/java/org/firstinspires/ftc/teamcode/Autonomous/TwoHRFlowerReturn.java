@@ -43,18 +43,18 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
  *     the red wall (SWEEP_MAX_S at most), then GARDEN_HOLD_S.
  *  4. BACK TO THE PRELOAD SPOT + SHOT 2: straight back to the start pose; same aim as the
  *     preload, Limelight pipeline 1 (tags 34-37). Shoots once a tag was seen in the last
- *     TAG_RECENT_S and the flywheel is at speed (or READY_MAX_S): gate open, feed FEED_S.
+ *     TAG_RECENT_S and the flywheel is at speed (or READY_MAX_S): gate open, feed SHOT_FEED_S (2 s).
  *     No tag within SHOT2_TAG_WAIT_S: skips it and goes on to the flower.
  *  5. FLOWER 2 (as 2HR Flower; flywheel keeps running, intake collects): one curve to
  *     (FLOWER_STRAFE_X, FLOWER_Y), bar DOWN (FLOWER_BAR_DOWN_S), slowly in to FLOWER_STOP_X
  *     (FLOWER_MAX_S at most), hold FLOWER_HOLD_S, back out to FLOWER_STRAFE_X with the bar
  *     down, bar UP.
  *  6. BACK TO THE PRELOAD SPOT + SHOT 3: the flower curve in reverse to the start pose; same
- *     shot as step 4. No tag: waits until the failsafe (PARK_DEADLINE_S) and parks.
+ *     shot as step 4. No tag: waits until the failsafe (HR_PARK_DEADLINE_S, 26 s) and parks.
  *  7. PARK (2HR's spot): one curve onto the lane (x LANE_X), up the lane, bending into the
  *     red wall at y PARK_Y in the same drive (no stop); after PUSH_S at the wall the pose X
  *     is set to WALL_TOUCH_X for the TeleOp hand-off ("2HRFR").
- *  FAILSAFE: at PARK_DEADLINE_S (25 s) it parks from wherever it is. The timeline is tight:
+ *  FAILSAFE: at HR_PARK_DEADLINE_S (26 s, this auto only) it parks from wherever it is. The timeline is tight:
  *  shot 3 will often be cut short by it (see the times on the Driver Station).
  * =====================================================================================
  */
@@ -77,6 +77,8 @@ public class TwoHRFlowerReturn extends OpMode {
     private static final int    RED_AUDIENCE_PIPELINE = 1;  // Limelight pipeline, tags 34-37
     /** Shot 2: give up waiting for a tag this long after arriving, and go to the flower. */
     private static final double SHOT2_TAG_WAIT_S = 2.0;
+    /** Feed time for shots 2 and 3 (12/29: 2 s; the preload keeps the shared FEED_S, 3 s). */
+    private static final double SHOT_FEED_S = 2.0;
 
     // ---- Flower 2 (on the red wall, center 48 in from the audience wall; as 2HR Flower) ----
     private static final double FLOWER_Y = 48.0;
@@ -84,6 +86,8 @@ public class TwoHRFlowerReturn extends OpMode {
     private static final double FLOWER_STOP_X = flowerCenterFromWall(RED_FLOWER_GAP_IN);
     /** Robot center x at the bar-down spot (12 in short): 6 + 12 + 4.5 + 8.9 = 31.4. */
     private static final double FLOWER_STRAFE_X = flowerCenterFromWall(FLOWER_STRAFE_GAP_IN);
+    /** Slow drive into the flower (12/29: 0.50, this auto only; shared FLOWER_POWER is 0.30). */
+    private static final double HR_FLOWER_POWER = 0.50;
 
     // ---- Park (2HR's spot) ----
     private static final double LANE_X = 26.0;              // robot center x on the lane (as 2HR)
@@ -92,6 +96,10 @@ public class TwoHRFlowerReturn extends OpMode {
     private static final double WALL_TOUCH_X = 12.8;
     /** The wall push (timer) starts once the robot center is within this of WALL_TOUCH_X. */
     private static final double PUSH_START_IN = 3.0;
+
+    // ---- Failsafe (this auto only; the shared PARK_DEADLINE_S is 25 s) ----
+    /** 12/29: park from wherever it is at 26 s (more time for shot 3). */
+    private static final double HR_PARK_DEADLINE_S = 26.0;
 
     // =================================================================================
 
@@ -167,7 +175,7 @@ public class TwoHRFlowerReturn extends OpMode {
                 savePose();
                 if (aimingPhase()) aimPreload();
                 updateTags();
-                if (autoTimer.seconds() >= PARK_DEADLINE_S && !isParkingOrDone()) {
+                if (autoTimer.seconds() >= HR_PARK_DEADLINE_S && !isParkingOrDone()) {
                     goParkNow();                        // FAILSAFE: last 5 s
                 } else {
                     advancePhase();
@@ -256,7 +264,7 @@ public class TwoHRFlowerReturn extends OpMode {
                 }
                 break;
             case SHOT2_FEED:
-                if (phaseTimer.seconds() >= FEED_S) {
+                if (phaseTimer.seconds() >= SHOT_FEED_S) {
                     shot2Text += String.format("  done at %.1f s", autoTimer.seconds());
                     goToFlower();
                 }
@@ -272,7 +280,7 @@ public class TwoHRFlowerReturn extends OpMode {
             case FLOWER_BAR:
                 if (phaseTimer.seconds() >= FLOWER_BAR_DOWN_S) {
                     follower.followPath(line(follower.getPose(), pose(FLOWER_STOP_X, FLOWER_Y)),
-                            FLOWER_POWER, true);
+                            HR_FLOWER_POWER, true);
                     flowerText = String.format("driving in at %.1f s (stop x %.1f)",
                             autoTimer.seconds(), FLOWER_STOP_X);
                     phaseTimer.reset();
@@ -316,7 +324,7 @@ public class TwoHRFlowerReturn extends OpMode {
             case SHOT3_SPINUP:
                 if (!tagsRecent()) {
                     shot3Text = String.format("WAITING for hive tags 34-37 (parks at %.0f s if none)",
-                            PARK_DEADLINE_S);
+                            HR_PARK_DEADLINE_S);
                 } else if ((shooter.isAtSpeed() && !turret.isMoving()) || phaseTimer.seconds() >= READY_MAX_S) {
                     shot3Text = String.format("SHOOTING at %.1f s (tags %s)", autoTimer.seconds(), tagCam.getIds());
                     openGate();
@@ -325,7 +333,7 @@ public class TwoHRFlowerReturn extends OpMode {
                 }
                 break;
             case SHOT3_FEED:
-                if (phaseTimer.seconds() >= FEED_S) {
+                if (phaseTimer.seconds() >= SHOT_FEED_S) {
                     shot3Text += String.format("  done at %.1f s", autoTimer.seconds());
                     goParkNow();                        // step 7
                 }
@@ -424,7 +432,7 @@ public class TwoHRFlowerReturn extends OpMode {
                 shot3Text += cut + (firstSeenAt < 0 ? " (tags never seen)" : "");
                 break;
             case SHOT3_FEED:
-                if (phaseTimer.seconds() < FEED_S) shot3Text += cut;
+                if (phaseTimer.seconds() < SHOT_FEED_S) shot3Text += cut;
                 break;
             default:
                 break;
