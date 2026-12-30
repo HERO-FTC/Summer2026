@@ -44,7 +44,8 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
  *  4. BACK TO THE PRELOAD SPOT + SHOT 2: straight back to the start pose; same aim as the
  *     preload, Limelight pipeline 1 (tags 34-37). Shoots once a tag was seen in the last
  *     TAG_RECENT_S and the flywheel is at speed (or READY_MAX_S): gate open, feed SHOT_FEED_S (2 s).
- *     No tag within SHOT2_TAG_WAIT_S: skips it and goes on to the flower.
+ *     No tag: waits until the failsafe (HR_PARK_DEADLINE_S, 26 s) and parks; it does NOT
+ *     go to the flower without shooting (12/30; was: skip after 2 s and go to the flower).
  *  5. FLOWER 2 (as 2HR Flower; flywheel keeps running, intake collects): one curve to
  *     (FLOWER_STRAFE_X, FLOWER_Y), bar DOWN (FLOWER_BAR_DOWN_S), slowly in to FLOWER_STOP_X
  *     (FLOWER_MAX_S at most), hold FLOWER_HOLD_S, back out to FLOWER_STRAFE_X with the bar
@@ -75,8 +76,6 @@ public class TwoHRFlowerReturn extends OpMode {
 
     // ---- Shots 2 and 3 at the preload spot (RED AUDIENCE aim point, as the preload) ----
     private static final int    RED_AUDIENCE_PIPELINE = 1;  // Limelight pipeline, tags 34-37
-    /** Shot 2: give up waiting for a tag this long after arriving, and go to the flower. */
-    private static final double SHOT2_TAG_WAIT_S = 2.0;
     /** Feed time for shots 2 and 3 (12/29: 2 s; the preload keeps the shared FEED_S, 3 s). */
     private static final double SHOT_FEED_S = 2.0;
 
@@ -252,10 +251,9 @@ public class TwoHRFlowerReturn extends OpMode {
                 break;
             case SHOT2_SPINUP:
                 if (!tagsRecent()) {
-                    if (phaseTimer.seconds() >= SHOT2_TAG_WAIT_S) {
-                        shot2Text = String.format("SKIPPED: no hive tag in %.1f s", SHOT2_TAG_WAIT_S);
-                        goToFlower();
-                    }
+                    // 12/30: no tag -> keep waiting (no flower without shooting); the failsafe parks.
+                    shot2Text = String.format("WAITING for hive tags 34-37 (parks at %.0f s if none)",
+                            HR_PARK_DEADLINE_S);
                 } else if ((shooter.isAtSpeed() && !turret.isMoving()) || phaseTimer.seconds() >= READY_MAX_S) {
                     shot2Text = String.format("SHOOTING at %.1f s (tags %s)", autoTimer.seconds(), tagCam.getIds());
                     openGate();

@@ -78,7 +78,7 @@ public class OneLRFlowerReturn extends OpMode {
     /** Flywheel speed for this auto. The shot is about 46 in; start at 51% and lower if long. */
     private static final int    LR_SHOOTER_SPEED_PERCENT = 48;   // 12/29: 50 -> 45 -> 48
     /** Preload aim trim, + = left. NOT the HR preload trim (10.5, a different spot). */
-    private static final double LR_PRELOAD_TRIM_DEG = -18.0;
+    private static final double LR_PRELOAD_TRIM_DEG = -12.0;   // 12/30: -18 -> -12 (as 1LR Flower Hive; -18 went right of the hive)
     /** Earliest preload shot, seconds after PLAY (this auto only; the shared GATE_OPEN_S is 3). */
     private static final double LR_GATE_OPEN_S = 6.0;           // 12/29: 3 -> 5 -> 6
     private static final int    RED_FAR_PIPELINE = 0;           // Limelight pipeline, tags 30-33

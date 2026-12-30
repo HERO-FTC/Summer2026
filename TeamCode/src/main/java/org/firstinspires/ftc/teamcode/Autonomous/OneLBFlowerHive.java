@@ -42,15 +42,15 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
  *     From LR_GATE_OPEN_S on it shoots once a tag was seen in the last TAG_RECENT_S: feed FEED_S.
  *  3. FLOWER (blue audience-wall flower, center x 96; as 1LB Flower Return): one curve off
  *     the audience wall to (TURN_START_X, TURN_START_Y), then on to (FLOWER_X, FLOWER_STRAFE_Y)
- *     = (99, 31.4) turning to face the AUDIENCE wall (-90). Bar down, in to FLOWER_STOP_Y,
+ *     = (102, 31.4) turning to face the AUDIENCE wall (-90). Bar down, in to FLOWER_STOP_Y,
  *     back 0.5 in (aims 3 in, stops after 0.5 in), hold FLOWER_HOLD_S, back out, bar up.
  *  4. UNDER THE HIVE + SECOND SHOT: flywheel LR_HIVE_SPEED_PERCENT, hood LR_HIVE_SHOT_HOOD;
- *     one curve over to x = HIVE_PATH_X (94.5 = red's 49.5 turned around; robot stays on the
+ *     one curve over to x = HIVE_PATH_X (91.5, 12/30; robot stays on the
  *     blue side of the center line), then straight under the hive to the FAR wall, tile row 1,
- *     (94.5, 134.1), still facing the audience wall: NO turn. Turret at the BLUE FAR aim point
+ *     (91.5, 134.1), still facing the audience wall: NO turn. Turret at the BLUE FAR aim point
  *     (+ LR_HIVE_TRIM_DEG), Limelight pipeline 3 (tags 42-45); feed FEED_S.
  *  5. PARK (as 1LR Flower Hive, turned around): AROUND the hive, never between the legs and
- *     the center line: a curve along the far wall over to x = AROUND_X (111, right of the blue
+ *     the center line: a curve along the far wall over to x = AROUND_X (119, right of the blue
  *     hive legs), straight down the blue side to y = PARK_Y (22.6), then to (LANE_X, PARK_Y)
  *     turning to face the blue wall, then into the blue wall; pose X set to WALL_TOUCH_X
  *     (131.2) for the TeleOp hand-off ("1LBFH"). Same park spot as 1LB / 1LB Flower Return.
@@ -88,7 +88,7 @@ public class OneLBFlowerHive extends OpMode {
 
     // ---- Flower: the blue audience-wall flower (center x 96), facing the audience wall ----
     /** Robot line at the flower: 3 in toward the blue wall from the flower center (as 1LB Flower Return). */
-    private static final double FLOWER_X = 99.0;
+    private static final double FLOWER_X = 102.0;   // 12/30: 99 -> 102 (3 in toward the blue wall = robot's left)
     /** The curve to the flower: no turning before this point (88 - 12.1 = 75.9 > 72 center line). */
     private static final double TURN_START_X = 88.0, TURN_START_Y = 24.0;
     /** Facing the AUDIENCE wall. -90 (not 270) so every turn is the short 90 deg one. */
@@ -105,15 +105,15 @@ public class OneLBFlowerHive extends OpMode {
     private static final double HIVE_BLUE_LEG_X = 144.0 - 45.0;
     /** Hive legs along y: GUESSES (not measured). */
     private static final double HIVE_AUDIENCE_LEG_Y = 48.0, HIVE_FAR_LEG_Y = 96.0;
-    /** Path under the hive: red's 49.5 turned around. ON PAPER robot x 86.3 - 102.7 overlaps
+    /** Path under the hive: red's 49.5 turned around. ON PAPER robot x 83.3 - 99.7 overlaps
      *  the blue hive legs (x 99); on red the robot runs about 8 in toward the center from its
      *  pose, so it clears them. Check on the field. */
-    private static final double HIVE_PATH_X = 144.0 - 49.5;   // 94.5
+    private static final double HIVE_PATH_X = 91.5;   // 12/30: 94.5 -> 92.5 -> 91.5 (toward the field center, away from the legs)
     /** Second shot spot: tile row 1 at the FAR wall, back of the robot 1 in from the far wall. */
     private static final double HIVE_SHOT_Y = 144.0 - (HALF_LENGTH + 1.0);   // 134.1
     private static final int    BLUE_FAR_PIPELINE = 3;          // Limelight pipeline, tags 42-45
     /** Second shot aim trim, + = left. START GUESS 0 (red's +6 does not carry over). */
-    private static final double LR_HIVE_TRIM_DEG = 0.0;
+    private static final double LR_HIVE_TRIM_DEG = -1.5;   // 12/30: 0 -> -1.5 (about 1 in right at the 43 in shot)
     /** Flywheel speed for the second shot (as 1LR Flower Hive). */
     private static final int    LR_HIVE_SPEED_PERCENT = 48;
     /** Hood for the second shot: 50% up (as 1LR Flower Hive). The hood goes back down for the park. */
@@ -128,15 +128,20 @@ public class OneLBFlowerHive extends OpMode {
     /** Failsafe from the start area: first off the audience wall to at least this y. */
     private static final double CLEAR_Y = 24.0;
     private static final double LANE_X = 118.0;
-    /** Park from the hive shot spot goes AROUND the hive (red's 33 turned around): along the
-     *  far wall to this x, then down the blue side, right of the blue hive legs. Robot (facing
-     *  the audience wall) x 102.8 - 119.2: 3.8 in from the legs (x 99), 3.1 in from a 2HB
-     *  partner parked on the blue wall at y 47.6 (its back at x 122.3). */
-    private static final double AROUND_X = 144.0 - 33.0;      // 111
+    /** Park from the hive shot spot goes AROUND the hive: along the far wall to this x, then
+     *  down the blue side, right of the blue hive legs. 12/30: 111 hit a leg -> 116 -> 117 -> 118 -> 119
+     *  (1 in past LANE_X). Robot (facing the audience wall) x 110.8 - 127.2: 11.8 in from the
+     *  legs (x 99); ON PAPER it overlaps a 2HB partner parked on the blue wall at y 47.6 (its
+     *  back at x 122.3) by 4.9 in. */
+    private static final double AROUND_X = 119.0;
     private static final double PARK_Y = 144.0 - (91.4 + 30.0); // 22.6: 1LR's 121.4 turned around
     private static final double PARK_HEADING_DEG = 0.0;         // facing the blue wall
     /** Robot center x with the flower bar touching the blue wall. */
     private static final double WALL_TOUCH_X = 144.0 - 12.8;    // 131.2
+
+    /** 12/30: park drive power for this auto (as 1LR Flower Hive; shared DRIVE_POWER is 0.95,
+     *  which slid past the turn on red). To the flower and under the hive use DRIVE_POWER. */
+    private static final double LB_PARK_POWER = 0.8;
 
     // =================================================================================
 
@@ -428,7 +433,7 @@ public class OneLBFlowerHive extends OpMode {
         shooter.resetHood();                 // hood back down
 
         // 12/30: PARK is ON (was OFF for testing).
-        follower.followPath(buildPark(), DRIVE_POWER, true);
+        follower.followPath(buildPark(), LB_PARK_POWER, true);   // 12/30: 0.8 (as 1LR Flower Hive)
         phase = Phase.PARKING;
     }
 
@@ -518,7 +523,9 @@ public class OneLBFlowerHive extends OpMode {
             // lane turning to face the blue wall.
             Pose from = new Pose(x, y, h);
             Pose down = new Pose(AROUND_X, y - 20.0, h);
-            Pose bottom = new Pose(AROUND_X, PARK_Y, h);
+            // 12/30: the straight run down stops 16 in short of PARK_Y (as 1LR Flower Hive): AROUND_X
+            // is next to LANE_X, so the turn to the blue wall needs a longer leg.
+            Pose bottom = new Pose(AROUND_X, PARK_Y + 16.0, h);
             return follower.pathBuilder()
                     .addPath(new BezierCurve(from, new Pose(AROUND_X, y, h), down))
                     .setConstantHeadingInterpolation(h)

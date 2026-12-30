@@ -64,10 +64,10 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
  *     Flower settings are shared with the other flower autos (AutoConstants).
  *  4. UNDER THE HIVE + SECOND SHOT (12/29): flywheel at LR_HIVE_SPEED_PERCENT, hood to
  *     LR_HIVE_SHOT_HOOD, intake collecting, facing the far wall (90 deg) at first:
- *     (12/29: one smooth curve, no corner) over to x = HIVE_PATH_X (49.5; was 58.5, halfway between the
+ *     (12/29: one smooth curve, no corner) over to x = HIVE_PATH_X (50.5; was 58.5, halfway between the
  *     red hive leg x 45 and the CENTER LINE x 72; the robot never crosses x 72) by about
  *     y 100, above the far hive leg, then straight toward the audience under the
- *     hive to the AUDIENCE wall: tile row 1, (HIVE_PATH_X, HIVE_SHOT_Y) = (49.5, 9.9),
+ *     hive to the AUDIENCE wall: tile row 1, (HIVE_PATH_X, HIVE_SHOT_Y) = (50.5, 9.9),
  *     still facing the far wall (90): NO turn (12/29: turning to 180 hit the hive legs and
  *     crossed the center line). Turret aims at the RED
  *     AUDIENCE aim point (+ LR_HIVE_TRIM_DEG), Limelight pipeline 1 (tags 34-37). Shoots as
@@ -76,7 +76,7 @@ import static org.firstinspires.ftc.teamcode.config.AutoConstants.*;
  *     The shot is about 45 in from the turret (like the preload); speed / hood / trim are
  *     start guesses (12/29), tune on the field.
  *  5. PARK (12/30: AROUND the hive; back up under it hit a leg): from the hive shot spot a
- *     curve along the audience wall over to x = AROUND_X (33, left of the red hive legs),
+ *     curve along the audience wall over to x = AROUND_X (27, left of the red hive legs),
  *     straight up the red side (still facing the far wall) to y = PARK_Y, then to
  *     (LANE_X, PARK_Y) turning to face the red wall. (Failsafe from under the hive: still
  *     back up under it to PARK_Y, left to TURN_X, then to the lane.)
@@ -103,7 +103,7 @@ public class OneLRFlowerHive extends OpMode {
     // =================================================================================
 
     // ---- Start: facing the red wall, right side on the far wall, back on the center line ----
-    private static final double FLOWER_X = 45.0;                 // robot line at the flower: 3 in left of flower 1 center (48) (12/29: back to 45, away from the center line)
+    private static final double FLOWER_X = 39.0;                 // robot line at the flower (flower 1 center 48). 12/30: 45 -> 42 -> 39 (robot stopped right of the flower)
     /** Back of the robot on the 72 in seam (center line), measured 12/29: 72 - 8.9 = 63.1.
      *  (Was 59.9 from a guess of the flower base width.) */
     private static final double START_X = 72.0 - HALF_LENGTH;                             // 63.1
@@ -114,7 +114,7 @@ public class OneLRFlowerHive extends OpMode {
     /** Flywheel speed for this auto. The shot is about 46 in; start at 51% and lower if long. */
     private static final int    LR_SHOOTER_SPEED_PERCENT = 48;   // 12/29: 50 -> 45 -> 48
     /** Preload aim trim, + = left. NOT the HR preload trim (10.5, a different spot). */
-    private static final double LR_PRELOAD_TRIM_DEG = -18.0;
+    private static final double LR_PRELOAD_TRIM_DEG = -12.0;   // 12/30: -18 -> -12 (preload went right of the hive; ~5 in left at 45 in)
     /** Earliest preload shot, seconds after PLAY (LR only; the shared GATE_OPEN_S is 3). */
     private static final double LR_GATE_OPEN_S = 4.0;           // 12/29: 3 -> 4 (1 s more)
     /** Preload hood: 0.52 = all the way DOWN, 0.00 = all the way UP (smaller = higher).
@@ -143,12 +143,12 @@ public class OneLRFlowerHive extends OpMode {
     /** Hive legs along y: GUESSES (not measured). Used to route the park: it goes back up
      *  under the hive until the robot is clear above HIVE_FAR_LEG_Y. */
     private static final double HIVE_NEAR_LEG_Y = 48.0, HIVE_FAR_LEG_Y = 96.0;
-    /** Path under the hive (12/29: 58.5 -> 55.5 -> 51.5 -> 50.5; 12/30: 49.5; at 51.5 it still crossed the
-     *  center line slightly at the start of the curve). ON PAPER robot x 41.3 - 57.7 overlaps
+    /** Path under the hive (12/29: 58.5 -> 55.5 -> 51.5 -> 50.5; 12/30: 49.5 -> 50.0 -> 50.5; at 51.5 it still crossed the
+     *  center line slightly at the start of the curve). ON PAPER robot x 42.3 - 58.7 overlaps
      *  the red hive legs (x 45); on the
      *  field the robot runs about 8+ in right of its Pose, so it clears them. If the heading /
      *  Pinpoint tracking gets fixed, move this back to about 55.5 or the robot will hit a leg. */
-    private static final double HIVE_PATH_X = 49.5;   // 12/30: 50.5 -> 49.5 (1 in further from the center line; no turn any more)
+    private static final double HIVE_PATH_X = 50.5;   // 12/30: 50.5 -> 49.5 (away from the center line) -> 50.0 -> 50.5 (away from the hive legs)
     /** Second shot spot (12/29: tile row 1, at the audience wall; no turn, still facing the
      *  far wall 90 deg): x HIVE_PATH_X, back of the robot 1 in from the audience wall.
      *  (Was (61.1, 34.6) facing 180: the turn hit the hive legs / crossed the center line.) */
@@ -157,7 +157,7 @@ public class OneLRFlowerHive extends OpMode {
     /** Second shot aim trim, + = left. 12/29 row-1 spot: START GUESS 0 (the +20 was for the
      *  old spot facing 180). 12/30: 0 shot right of the hive -> +6 (about 5.5 in left at the
      *  53 in shot). Tune on the field. */
-    private static final double LR_HIVE_TRIM_DEG = 6.0;   // 12/30: 0 -> +6 (was shooting right)
+    private static final double LR_HIVE_TRIM_DEG = 9.0;   // 12/30: 0 -> +6 -> +9 (about 3 in further left at the 53 in shot)
     /** Flywheel speed for the second shot. 12/29 row-1 spot: about 45 in from the turret, like
      *  the preload, so START GUESS = the preload's 50% (44% was for the old 27 in spot). */
     private static final int    LR_HIVE_SPEED_PERCENT = 48;   // 12/29: 50 -> 45 -> 48
@@ -179,11 +179,15 @@ public class OneLRFlowerHive extends OpMode {
     private static final double LANE_X = 26.0;      // where the turn ends, as the red lane
     /** 12/30: park from the hive shot spot goes AROUND the hive (the drive back up under it hit
      *  a leg): along the audience wall to this x, then up the red side, left of the hive legs.
-     *  Robot (facing the far wall) x 24.8 - 41.2: 3.8 in from the red hive legs (x 45) and
-     *  3.1 in from a 2HR partner parked on the red wall at y 91.4 (its back at x 21.7). */
-    private static final double AROUND_X = 33.0;
+     *  12/30 run 2: 33 still hit the legs -> 28 -> 27. Robot (facing the far wall) x 18.8 - 35.2:
+     *  9.8 in from the red hive legs (x 45); ON PAPER it overlaps a 2HR partner parked on the
+     *  red wall at y 91.4 (its back at x 21.7) by 2.9 in. */
+    private static final double AROUND_X = 27.0;
     private static final double PARK_Y = 91.4 + 30.0;   // 121.4: 2HR park y + 30 in (12/29: +17 -> +20 -> +25 -> +30, further right)
     private static final double PARK_HEADING_DEG = 180.0;   // facing the red wall
+    /** 12/30: park drive power for this auto (shared DRIVE_POWER is 0.95): at 0.95 the robot
+     *  sometimes slid into the far wall at the end of the long run up the red side. */
+    private static final double LR_PARK_POWER = 0.8;   // 12/30: 0.6 -> 0.8
     /** Robot center x with the flower bar touching the red wall (as the HR autos). */
     private static final double WALL_TOUCH_X = 12.8;
 
@@ -474,7 +478,7 @@ public class OneLRFlowerHive extends OpMode {
         shooter.resetHood();                 // hood back down
 
         // 12/30: PARK is ON (was OFF for testing).
-        follower.followPath(buildPark(), DRIVE_POWER, true);
+        follower.followPath(buildPark(), LR_PARK_POWER, true);   // 12/30: 0.8 (was DRIVE_POWER 0.95)
         phase = Phase.PARKING;
     }
 
@@ -567,7 +571,9 @@ public class OneLRFlowerHive extends OpMode {
             // face the red wall.
             Pose from = new Pose(x, y, h);
             Pose up = new Pose(AROUND_X, y + 20.0, h);
-            Pose top = new Pose(AROUND_X, PARK_Y, h);
+            // 12/30: the straight run up stops 16 in short of PARK_Y (was 6): 10 in less full-speed
+            // travel (it slid into the far wall) and the turn to the red wall starts earlier.
+            Pose top = new Pose(AROUND_X, PARK_Y - 16.0, h);
             return follower.pathBuilder()
                     .addPath(new BezierCurve(from, new Pose(AROUND_X, y, h), up))
                     .setConstantHeadingInterpolation(h)
