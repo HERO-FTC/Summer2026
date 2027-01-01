@@ -311,14 +311,15 @@ public final class RobotConstants {
          * competition TeleOp (no alliance) also picks red / blue by x (RESET_HALF_X).
          * X / Y are the ROBOT CENTER: robot 17.8 in front-to-back, 16.4 in side-to-side.
          */
-        public static final double RESET_RED_X = 17.8 / 2.0;               // 8.9
-        public static final double RESET_BLUE_X = 144.0 - 17.8 / 2.0;      // 135.1
-        public static final double RESET_AUDIENCE_Y = 16.4 / 2.0;          // 8.2
-        public static final double RESET_FAR_Y = 144.0 - 16.4 / 2.0;       // 135.8
-        public static final double RESET_RED_HEADING_DEG = 0.0;            // facing the center line
-        public static final double RESET_BLUE_HEADING_DEG = 180.0;         // facing the center line
-        public static final double RESET_HALF_Y = 72.0;                    // audience / far corner
-        public static final double RESET_HALF_X = 72.0;                    // red / blue (competition TeleOp)
+        // 12/30 corner reset COMMENTED OUT for now (see Pinpoint.resetToCorner).
+        // public static final double RESET_RED_X = 17.8 / 2.0;               // 8.9
+        // public static final double RESET_BLUE_X = 144.0 - 17.8 / 2.0;      // 135.1
+        // public static final double RESET_AUDIENCE_Y = 16.4 / 2.0;          // 8.2
+        // public static final double RESET_FAR_Y = 144.0 - 16.4 / 2.0;       // 135.8
+        // public static final double RESET_RED_HEADING_DEG = 0.0;            // facing the center line
+        // public static final double RESET_BLUE_HEADING_DEG = 180.0;         // facing the center line
+        // public static final double RESET_HALF_Y = 72.0;                    // audience / far corner
+        // public static final double RESET_HALF_X = 72.0;                    // red / blue (competition TeleOp)
 
         /**
          * TELEOP DEFAULT START (2026-12-28, AutoAim TeleOps): with no recent auto pose, the

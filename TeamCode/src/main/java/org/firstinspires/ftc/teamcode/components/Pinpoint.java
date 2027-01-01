@@ -100,14 +100,15 @@ public class Pinpoint {
      *              (red or blue picked by the current x, for the competition TeleOp).
      * @return text for telemetry ("Pose from").
      */
-    public String resetToCorner(Boolean blue) {
-        boolean b = blue != null ? blue : x >= RobotConstants.Pinpoint.RESET_HALF_X;
-        boolean far = y >= RobotConstants.Pinpoint.RESET_HALF_Y;
-        setPose(b ? RobotConstants.Pinpoint.RESET_BLUE_X : RobotConstants.Pinpoint.RESET_RED_X,
-                far ? RobotConstants.Pinpoint.RESET_FAR_Y : RobotConstants.Pinpoint.RESET_AUDIENCE_Y,
-                b ? RobotConstants.Pinpoint.RESET_BLUE_HEADING_DEG : RobotConstants.Pinpoint.RESET_RED_HEADING_DEG);
-        return String.format("%s %s corner (gamepad 1 Back)", b ? "BLUE" : "RED", far ? "FAR" : "AUDIENCE");
-    }
+    // 12/30 COMMENTED OUT for now (picked the corner from the stale pose).
+    // public String resetToCorner(Boolean blue) {
+    //     boolean b = blue != null ? blue : x >= RobotConstants.Pinpoint.RESET_HALF_X;
+    //     boolean far = y >= RobotConstants.Pinpoint.RESET_HALF_Y;
+    //     setPose(b ? RobotConstants.Pinpoint.RESET_BLUE_X : RobotConstants.Pinpoint.RESET_RED_X,
+    //             far ? RobotConstants.Pinpoint.RESET_FAR_Y : RobotConstants.Pinpoint.RESET_AUDIENCE_Y,
+    //             b ? RobotConstants.Pinpoint.RESET_BLUE_HEADING_DEG : RobotConstants.Pinpoint.RESET_RED_HEADING_DEG);
+    //     return String.format("%s %s corner (gamepad 1 Back)", b ? "BLUE" : "RED", far ? "FAR" : "AUDIENCE");
+    // }
 
     /**
      * Call once per loop. Returns true if the pose is fresh and trustworthy.

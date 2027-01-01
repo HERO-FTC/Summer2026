@@ -23,10 +23,9 @@ import org.firstinspires.ftc.teamcode.config.RobotHardware;
  *  robot position (X, Y, heading) in telemetry during INIT and the match.
  *  Start pose (2026-12-25): the pose the last auto saved (config/PoseStorage) if it is
  *  recent (RobotConstants.Pinpoint.HANDOFF_MAX_AGE_S), else START_X / START_Y /
- *  START_HEADING_DEG. Gamepad 1 Back (Share, 12/30) resets it in the field corner nearest
- *  to the current pose (four corners, RobotConstants.Pinpoint RESET_*: back on the red /
- *  blue wall, side on the audience / far wall, facing the center line), with the robot
- *  pushed into that corner. Telemetry "Pose from" shows which.
+ *  START_HEADING_DEG. Gamepad 1 Back (Share) resets it to the RESET spot
+ *  (RobotConstants.Pinpoint RESET_X / RESET_Y / RESET_HEADING_DEG). The 12/30 four-corner
+ *  reset is commented out for now. Telemetry "Pose from" shows which.
  *
  *  GAMEPAD 1 (driver)                     same as MainTeleOp11_20
  *    left stick           drive / strafe
@@ -212,11 +211,14 @@ public class BioBuzzTeleOp extends LinearOpMode {
     //  Small helpers
     // =================================================================================
 
-    /** Gamepad 1 Back (12/30): the robot is pushed into the field corner nearest to where
-     *  the pose says it is (any of the four: back on the red / blue wall, side on the
-     *  audience / far wall, facing the center line), so set the pose there. */
+    /** Gamepad 1 Back: the robot is at the RESET spot, so set the pose there. */
     private static String resetPose(Pinpoint pinpoint) {
-        return pinpoint.resetToCorner(null);
+        // 12/30 corner reset COMMENTED OUT for now (the corner was picked from the stale pose).
+        // return pinpoint.resetToCorner(null);
+        pinpoint.setPose(RobotConstants.Pinpoint.RESET_X,
+                RobotConstants.Pinpoint.RESET_Y,
+                RobotConstants.Pinpoint.RESET_HEADING_DEG);
+        return "RESET spot (gamepad 1 Back)";
     }
 
     /** Turns a held button into a single "pressed" event. */
